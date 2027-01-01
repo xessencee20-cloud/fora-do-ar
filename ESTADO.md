@@ -41,7 +41,7 @@ Regra do projeto: não ir para a etapa 5 com a 2 ruim.
 - Repositório: `xessencee20-cloud/fora-do-ar`. Criado privado (daqui só dá para criar assim). **A atualização automática só funciona com ele público**, porque o jogo baixa sem senha.
 - O atalho abre `Atualizador.exe` (Go, `tools/atualizador/`): lê `lista.json` da branch `updates`, baixa só o que mudou, confere o SHA-256, troca tudo de uma vez e abre o jogo. Sem internet, abre a versão instalada.
 - A branch `updates` tem sempre um commit só, com a última versão.
-- Para lançar versão nova: subir `config/version` no `project.godot`, rodar `installer/montar.sh` e `installer/publicar.sh`. Também enviar o instalador para a página de Releases.
+- Para lançar versão nova: subir `config/version` no `project.godot`, rodar `installer/montar.sh` e `installer/publicar.sh`. O instalador vai junto, no link fixo `https://github.com/xessencee20-cloud/fora-do-ar/raw/updates/ForaDoAr_Instalador.exe`.
 - Diferente do Show do Buiu, a atualização troca o `.pck` inteiro em vez de carregar um remendo por cima: o remendo não alcança o que já foi carregado na abertura.
 
 ## O que não foi testado
