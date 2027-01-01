@@ -1,6 +1,6 @@
 # ESTADO: Fora do Ar
 
-Leia este arquivo primeiro ao continuar num chat novo. Versão 0.2.1, 1º de janeiro de 2027.
+Leia este arquivo primeiro ao continuar num chat novo. Versão 0.3.0, 1º de janeiro de 2027.
 
 ## Onde estamos
 
@@ -9,7 +9,7 @@ Leia este arquivo primeiro ao continuar num chat novo. Versão 0.2.1, 1º de jan
 | 1. Conferir | pronta |
 | 2. Boneco jogável (cenário cinza) | pronta nos testes automáticos; **falta o dono jogar e aprovar a sensação** |
 | 3. Online com atraso simulado | não começou |
-| 4. Uma prova com visual final | não começou |
+| 4. Visual final | **em andamento, adiantado a pedido do dono**: Estúdio 7 e os 7 bonecos prontos para avaliação; falta a regra da prova |
 | 5. Partida inteira | não começou |
 | 6. Instalador | adiantado a pedido: instalador e atualização automática prontos |
 | 7. Até 12 provas | não começou |
@@ -23,6 +23,14 @@ Regra do projeto: não ir para a etapa 5 com a 2 ruim.
 - Essency: mesmas regras e mesma área de colisão (nada em `Jogador.gd` pergunta quem é o personagem). No lugar do pulo, jato. Derrubado, a cadeira gira no ar e se endireita sozinha.
 - Câmera que não atravessa parede, tremida leve, teclado e mouse, controle.
 - Sons e efeitos feitos por cálculo.
+
+## Gráficos (prioridade atual do dono: cenários e bonecos perto de um jogo AA; online fica para depois)
+
+- **Bonecos** (`assets/bonecos`, refeitos por `tools/bonecos/`): a pintura original era uma foto de frente e outra de costas, com as laterais esticadas. Agora têm cabelo lateral de verdade, contorno em degradê, orelha de pele, textura única de 2048, relevo, aspereza, metal, sombra de contato e 8 níveis de detalhe. As rodas da cadeira giram.
+- **Estúdio 7** (`scripts/mundo/Estudio.gd`, cena inicial): palco, paredão de TVs em que o apresentador-máquina aparece como um olho gigante que segue o jogador, letreiro de lâmpadas, câmera que vigia, sala de mentira, arquibancada, canhões de luz, neblina volumétrica.
+- **Peças** feitas no Blender por código (`tools/cenario/modelos.py`) e **materiais** calculados (`tools/cenario/materiais.py`). `Materiais.gd` liga nome do material a textura, cor e desgaste. Peça nova: uma função em `modelos.py` e uma linha em `Estudio.gd`.
+- **Qualidade:** F1 Baixo, F2 Médio, F3 Alto (`Qualidade.gd`), escolha guardada.
+- `scenes/Arena.tscn` continua sendo o cenário cinza dos testes.
 
 ## Decisões
 
@@ -52,20 +60,25 @@ Regra do projeto: não ir para a etapa 5 com a 2 ruim.
 
 ## Sabido e pendente
 
-- A textura na lateral e no alto da cabeça dos bonecos é borrada de perto. Vem dos modelos originais. Resolver na etapa 4.
-- As rodas da cadeira não giram: modelo e cadeira são uma malha só. Separar na etapa 4.
 - Chapéus ainda não foram trazidos (etapa 5, lobby).
-- Falta escolher Baixo, Médio e Alto (etapa 4).
+- Medir quadros por segundo na placa do dono e calibrar os três níveis. Nada disso foi medido ainda.
+- A camisa do Buiu tem o escudo de um clube de verdade, que veio do modelo original. Entre amigos tudo bem; para publicar em loja, trocar.
 
 ## Armadilhas
 
 - Do Godot 4.6 em diante, a malha dos modelos do Show do Buiu não acha o esqueleto sozinha. `Corpo.montar` liga à mão (`malha.skeleton`).
+
+- Máquina com 2 núcleos: o Godot pode travar ao compilar shader. Os scripts de foto criam `override.cfg` com mais linhas de trabalho.
+- Foto sem placa de vídeo: `FOTO_SEM_GPU=1` descomprime as texturas (`Textura.gd`); BC7 por software é lento demais.
+- Não guardar máscara no alfa de textura: o importador altera a cor onde o alfa é zero.
+- Textura nova precisa passar por `tools/importar.sh`, que liga compressão e mipmaps.
 
 ## Como rodar
 
 ```
 godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 res://tests/Rodar.tscn     # testes
+tools/fotos_estudio.sh 1 entrada palco jogo                          # fotos do estúdio
 GODOT=godot tools/fotos.sh                                           # fotos em fotos/
 installer/montar.sh && installer/publicar.sh                         # instalador e atualização
 ```

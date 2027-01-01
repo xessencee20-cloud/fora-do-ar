@@ -36,10 +36,15 @@ Section "Jogo"
   Pop $0
   Sleep 400
   SetOutPath "$INSTDIR"
+  File "${PASTA}\Atualizador.exe"
+!ifdef LEVE
+  ; Instalador leve: o Atualizador baixa o jogo na primeira vez, com barra de progresso
+  Delete "$INSTDIR\versao.json"
+!else
   File "${PASTA}\ForaDoAr.exe"
   File "${PASTA}\ForaDoAr.pck"
-  File "${PASTA}\Atualizador.exe"
   File "${PASTA}\versao.json"
+!endif
   File "fora_do_ar.ico"
   CreateShortCut "$SMPROGRAMS\${NOME}.lnk" "$INSTDIR\Atualizador.exe" "" "$INSTDIR\fora_do_ar.ico" 0
   CreateShortCut "$DESKTOP\${NOME}.lnk" "$INSTDIR\Atualizador.exe" "" "$INSTDIR\fora_do_ar.ico" 0

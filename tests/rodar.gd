@@ -12,7 +12,7 @@ var cb := Comando.new()
 
 
 func _ready() -> void:
-	for t in ["t_comando", "t_movimento", "t_rampa", "t_tunel", "t_empurrao", "t_parede", "t_agarrar", "t_escapar", "t_objeto", "t_cair", "t_mole", "t_camera", "t_elenco", "t_robos"]:
+	for t in ["t_comando", "t_movimento", "t_rampa", "t_tunel", "t_empurrao", "t_parede", "t_agarrar", "t_escapar", "t_objeto", "t_cair", "t_mole", "t_camera", "t_elenco", "t_robos", "t_estudio"]:
 		if await call(t) != true:
 			falhou += 1
 			print("FALHOU ", t, ": não chegou ao fim")
@@ -399,4 +399,52 @@ func t_robos() -> bool:
 	print("   ", conta)
 	certo(ruim == 0, "nenhum estado impossível")
 	certo(int(conta.get("empurrao_acerta", 0)) > 5 and int(conta.get("levanta", 0)) > 1, "a briga acontece")
+	return true
+
+
+func t_estudio() -> bool:
+	print("estúdio")
+	arena.queue_free()
+	await get_tree().process_frame
+	arena = Estudio.new()
+	arena.sozinho = false
+	add_child(arena)
+	a = arena.jogadores[0]
+	b = arena.jogadores[1]
+	var tempos := []
+	for j in [a, b]:
+		var c := Comando.new()
+		for k in arena.jogadores:
+			k.fonte = Callable()
+		por(j, Vector3(0, 0.05, -3.0), PI)
+		por(b if j == a else a, Vector3(7, 0.05, 10), PI)
+		await passos(20)
+		j.fonte = func(_j): return c
+		c.mover = Vector2(0, -1)
+		c.botoes = Comando.CORRER
+		var n := 0
+		while n < 300 and j.global_position.z > -8.8:
+			await get_tree().physics_frame
+			n += 1
+		tempos.append(n)
+		certo(j.global_position.y > Estudio.PALCO - 0.1, "%s sobe a rampa do palco em %.2f s" % [j.id_personagem, n / 60.0])
+	certo(absi(tempos[0] - tempos[1]) <= 1, "mesmo tempo para os dois")
+	var r1 := Robo.new()
+	var r2 := Robo.new()
+	r1.modo = Robo.Modo.BRIGA
+	r2.modo = Robo.Modo.BRIGA
+	r1.inimigo = b
+	r2.inimigo = a
+	a.fonte = r1.comando
+	b.fonte = r2.comando
+	por(a, Vector3(-3, 0.05, 4), 0)
+	por(b, Vector3(3, 0.05, 4), 0)
+	var fora := 0
+	for i in 3600:
+		await get_tree().physics_frame
+		for j in [a, b]:
+			var p: Vector3 = j.global_position
+			if absf(p.x) > Estudio.LARG or p.z < Estudio.FUNDO or p.z > Estudio.ENTRADA or p.y < -0.5 or p.y > 8.0:
+				fora += 1
+	certo(fora == 0, "60 s de briga sem ninguém atravessar parede ou chão")
 	return true

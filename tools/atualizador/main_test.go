@@ -31,7 +31,7 @@ func (n nuvem) por(destino, versao, conteudo string) Arquivo {
 	nome := destino + "-" + versao + ".gz"
 	n[nome] = b.Bytes()
 	s := sha256.Sum256([]byte(conteudo))
-	return Arquivo{nome, destino, hex.EncodeToString(s[:]), int64(b.Len())}
+	return Arquivo{Baixar: nome, Destino: destino, SHA256: hex.EncodeToString(s[:]), Tamanho: int64(b.Len())}
 }
 
 func (n nuvem) lista(v string, a ...Arquivo) { n["lista.json"], _ = json.Marshal(Lista{v, a}) }
@@ -108,5 +108,35 @@ func TestSemInternetOuVersaoVelha(t *testing.T) {
 	n.lista("0.2.8", n.por("ForaDoAr.pck", "0.2.8", "mais velho"))
 	if v, err := atualizar(d, u, nil); err != nil || v != "" || le(d, "ForaDoAr.pck") != "jogo antigo" {
 		t.Fatal("voltou para versão antiga")
+	}
+}
+
+func TestPrimeiraVezBaixaTudo(t *testing.T) {
+	d, n, u := preparar(t)
+	for _, f := range []string{"versao.json", "ForaDoAr.exe", "ForaDoAr.pck"} {
+		_ = os.Remove(filepath.Join(d, f))
+	}
+	n.lista("0.3.0", n.por("ForaDoAr.exe", "0.3.0", "motor"), n.por("ForaDoAr.pck", "0.3.0", "jogo"))
+	if v, err := atualizar(d, u, nil); err != nil || v != "0.3.0" || le(d, "ForaDoAr.exe") != "motor" || le(d, "ForaDoAr.pck") != "jogo" {
+		t.Fatal(v, err)
+	}
+}
+
+func TestArquivoEmPartes(t *testing.T) {
+	d, n, u := preparar(t)
+	a := n.por("ForaDoAr.pck", "0.3.0", "jogo bem grande, dividido")
+	b := n[a.Baixar]
+	delete(n, a.Baixar)
+	n[a.Baixar+".0"], n[a.Baixar+".1"], n[a.Baixar+".2"] = b[:9], b[9:20], b[20:]
+	a.Partes = 3
+	n.lista("0.3.0", a)
+	if v, err := atualizar(d, u, nil); err != nil || v != "0.3.0" || le(d, "ForaDoAr.pck") != "jogo bem grande, dividido" {
+		t.Fatal(v, err)
+	}
+	delete(n, a.Baixar+".1") // parte faltando não pode estragar a instalação
+	_ = os.WriteFile(filepath.Join(d, "versao.json"), []byte(`{"versao":"0.1.0"}`), 0o644)
+	_ = os.WriteFile(filepath.Join(d, "ForaDoAr.pck"), []byte("inteiro"), 0o644)
+	if _, err := atualizar(d, u, nil); err == nil || le(d, "ForaDoAr.pck") != "inteiro" {
+		t.Fatal("aceitou pela metade")
 	}
 }

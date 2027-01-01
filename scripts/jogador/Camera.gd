@@ -22,6 +22,18 @@ func _ready() -> void:
 	near = 0.06
 	far = 220.0
 	process_priority = 10 # depois dos bonecos
+	# Luz que só ilumina bonecos: eles destacam do cenário escuro sem clarear a cena
+	for l in [[Vector3(-1.6, 1.4, 0.6), Color(1.0, 0.90, 0.78), 1.15], [Vector3(2.4, 1.0, -1.0), Color(0.62, 0.78, 1.0), 0.9]]:
+		var o := OmniLight3D.new()
+		o.light_cull_mask = 2
+		o.position = l[0]
+		o.light_color = l[1]
+		o.light_energy = l[2]
+		o.omni_range = 11.0
+		o.omni_attenuation = 0.6
+		o.light_specular = 0.15
+		o.light_volumetric_fog_energy = 0.0
+		add_child(o)
 
 
 func seguir(j: Jogador) -> void:

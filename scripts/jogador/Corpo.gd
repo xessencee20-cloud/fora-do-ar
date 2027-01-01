@@ -16,7 +16,7 @@ var gesto := "" # gesto de Gestos.gd tocado quando está parado (lobby, placar)
 
 var _g := {}
 var _p := {}
-var _rosto := {}
+var rosto: Rosto
 var _mole: BonecoMole
 var _pose_mole: Array = [] # [posição, rotação] de cada osso quando começou a levantar
 var _fase := 0.0
@@ -36,7 +36,7 @@ func montar(dono: Jogador) -> void:
 	top_level = true
 	var ficha := Elenco.achar(dono.id_personagem)
 	cadeira = ficha["cadeira"]
-	var caminho := "res://assets/characters/%s.scn" % ficha["id"]
+	var caminho := "res://assets/bonecos/%s.scn" % ficha["id"]
 	modelo = (load(caminho) as PackedScene).instantiate()
 	add_child(modelo)
 	esqueleto = modelo.find_children("*", "Skeleton3D", true, false)[0]
@@ -44,12 +44,9 @@ func montar(dono: Jogador) -> void:
 	# Do Godot 4.6 em diante a malha não acha o esqueleto sozinha nestes modelos
 	malha.skeleton = malha.get_path_to(esqueleto)
 	malha.extra_cull_margin = 2.0
-	var mat := malha.get_active_material(0)
-	if mat is StandardMaterial3D:
-		var fm := FaceFx.material_for(caminho, (mat as StandardMaterial3D).albedo_texture)
-		if fm != null:
-			malha.set_surface_override_material(0, fm)
-			_rosto = {"face_mat": fm}
+	malha.layers = 3 # a camada 2 recebe a luz que só ilumina bonecos
+	rosto = Rosto.criar(ficha["id"])
+	malha.material_override = rosto.mat
 	var mapa := {}
 	for b in esqueleto.get_bone_count():
 		mapa[esqueleto.get_bone_name(b).trim_prefix("mixamorig_").to_lower()] = esqueleto.get_bone_name(b)
@@ -98,7 +95,7 @@ func _process(delta: float) -> void:
 	_t_pouso += delta
 	_t_debate += delta
 	_onde(delta)
-	FaceFx.update(_rosto, delta)
+	rosto.atualizar(delta, jogador.velocity.dot(jogador.vetor_frente()) * delta if jogador.is_on_floor() and not _mole.ativo else 0.0)
 	if _mole.ativo:
 		_zerar_modelo()
 		_mole.aplicar(esqueleto, Engine.get_physics_interpolation_fraction())

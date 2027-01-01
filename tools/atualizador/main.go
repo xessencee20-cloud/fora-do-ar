@@ -31,10 +31,11 @@ const (
 )
 
 type Arquivo struct {
-	Baixar  string `json:"baixar"`  // nome no GitHub, sempre com a versão, compactado em gzip
-	Destino string `json:"destino"` // onde fica na pasta do jogo
-	SHA256  string `json:"sha256"`  // do arquivo já descompactado
-	Tamanho int64  `json:"tamanho"` // do arquivo que viaja pela rede
+	Baixar  string `json:"baixar"`           // nome no GitHub, sempre com a versão, compactado em gzip
+	Destino string `json:"destino"`          // onde fica na pasta do jogo
+	SHA256  string `json:"sha256"`           // do arquivo já descompactado
+	Tamanho int64  `json:"tamanho"`          // do arquivo que viaja pela rede
+	Partes  int    `json:"partes,omitempty"` // dividido em nome.0, nome.1... quando passa do limite do GitHub
 }
 
 type Lista struct {
@@ -99,7 +100,7 @@ func (l Lista) valida() error {
 		return errors.New("lista de atualização inválida")
 	}
 	for _, a := range l.Arquivos {
-		if !nomeOK.MatchString(a.Baixar) || !destinos[a.Destino] || len(a.SHA256) != 64 {
+		if !nomeOK.MatchString(a.Baixar) || !destinos[a.Destino] || len(a.SHA256) != 64 || a.Partes < 0 || a.Partes > 40 {
 			return fmt.Errorf("arquivo inesperado na lista: %q", a.Destino)
 		}
 	}
@@ -167,7 +168,7 @@ func atualizar(pasta, base string, progresso func(float64, string)) (string, err
 	// 1. Baixa e confere tudo antes de mexer em qualquer arquivo do jogo
 	longo := &http.Client{Timeout: 30 * time.Minute}
 	for _, a := range falta {
-		if err := baixar(longo, base+a.Baixar, novo(a), a.SHA256, &feito, avisa); err != nil {
+		if err := baixar(longo, base+a.Baixar, a.Partes, novo(a), a.SHA256, &feito, avisa); err != nil {
 			limpa()
 			return "", err
 		}
@@ -201,13 +202,59 @@ func atualizar(pasta, base string, progresso func(float64, string)) (string, err
 	return lista.Versao, nil
 }
 
-func baixar(c *http.Client, url, destino, sha string, feito *int64, aviso func()) error {
-	r, err := buscar(c, url)
-	if err != nil {
-		return err
+// emPartes lê nome.0, nome.1... como se fossem um arquivo só, abrindo um de cada vez
+type emPartes struct {
+	c     *http.Client
+	url   string
+	total int
+	i     int
+	atual io.ReadCloser
+}
+
+func (e *emPartes) Read(p []byte) (int, error) {
+	for {
+		if e.atual == nil {
+			if e.i >= e.total {
+				return 0, io.EOF
+			}
+			r, err := buscar(e.c, fmt.Sprintf("%s.%d", e.url, e.i))
+			if err != nil {
+				return 0, err
+			}
+			e.atual = r.Body
+			e.i++
+		}
+		n, err := e.atual.Read(p)
+		if err == io.EOF {
+			e.atual.Close()
+			e.atual = nil
+			err = nil
+		}
+		if n > 0 || err != nil {
+			return n, err
+		}
 	}
-	defer r.Body.Close()
-	z, err := gzip.NewReader(conta{r.Body, feito, aviso})
+}
+
+func baixar(c *http.Client, url string, partes int, destino, sha string, feito *int64, aviso func()) error {
+	var corpo io.Reader
+	if partes > 0 {
+		e := &emPartes{c: c, url: url, total: partes}
+		defer func() {
+			if e.atual != nil {
+				e.atual.Close()
+			}
+		}()
+		corpo = e
+	} else {
+		r, err := buscar(c, url)
+		if err != nil {
+			return err
+		}
+		defer r.Body.Close()
+		corpo = r.Body
+	}
+	z, err := gzip.NewReader(conta{corpo, feito, aviso})
 	if err != nil {
 		return err
 	}
@@ -274,6 +321,14 @@ func main() {
 	}
 	_ = os.WriteFile(registro, []byte(linha+"\r\n"), 0o644)
 
+	if _, e := os.Stat(filepath.Join(pasta, jogo)); os.IsNotExist(e) {
+		m := "Não consegui baixar o jogo. Confira a internet e abra de novo pelo atalho."
+		if err != nil {
+			m += "\n\n" + err.Error()
+		}
+		avisoErro(m)
+		return
+	}
 	c := exec.Command(filepath.Join(pasta, jogo), os.Args[1:]...)
 	c.Dir = pasta
 	if err := c.Start(); err != nil {

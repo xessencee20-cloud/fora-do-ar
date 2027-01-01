@@ -2,8 +2,10 @@
 
 | O quê | De onde | Licença |
 |---|---|---|
-| Modelos, texturas e retratos dos 7 personagens; `Gestos.gd` e `FaceFx.gd` | Show do Buiu 3D (github.com/xessencee20-cloud/show-do-buiu-3d), do próprio dono | do dono |
+| Modelos, texturas e retratos dos 7 personagens; `Gestos.gd` | Show do Buiu 3D (github.com/xessencee20-cloud/show-do-buiu-3d), do próprio dono | do dono |
 | Fonte Montserrat | The Montserrat Project Authors, copiada do Show do Buiu | SIL OFL 1.1 (`assets/fonts/OFL.txt`) |
+| Pintura nova dos bonecos | `tools/bonecos/`, a partir dos modelos do dono | do dono |
+| Peças e materiais do estúdio | `tools/cenario/`, feitos por código, nada baixado | do dono |
 | Todos os sons | calculados por `tools/fazer_sons.py` | do dono |
 | Godot Engine | godotengine.org | MIT |
 

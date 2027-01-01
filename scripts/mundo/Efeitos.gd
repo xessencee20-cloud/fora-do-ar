@@ -134,7 +134,7 @@ static func _mat_fumaca(cor: Color) -> StandardMaterial3D:
 func poeira(onde: Vector3, n: int, forca: float) -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(0.62, 0.62)
-	var c := _solta(onde + Vector3.UP * 0.26, n, 0.55, q, _mat_fumaca(Color(0.97, 0.95, 0.90, 0.85)))
+	var c := _solta(onde + Vector3.UP * 0.26, n, 0.55, q, _mat_fumaca(Color(0.80, 0.76, 0.70, 0.34)))
 	c.direction = Vector3.UP
 	c.spread = 82.0
 	c.initial_velocity_min = 0.5 * forca

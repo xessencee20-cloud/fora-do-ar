@@ -16,6 +16,7 @@ var sozinho := true # falso nos testes e nas fotos
 var _plataforma: AnimatableBody3D
 var _t := 0.0
 var _objetos := []
+var ambiente: Environment
 
 
 func _ready() -> void:
@@ -38,6 +39,9 @@ func _ready() -> void:
 	painel = Painel.new()
 	tela.add_child(painel)
 	comandar(0)
+	if sozinho:
+		Qualidade.carregar()
+		Qualidade.aplicar(Qualidade.atual, self, false)
 	if sozinho and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -78,6 +82,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_R:
 			robo.modo = ((robo.modo + 1) % 3) as Robo.Modo
 			painel.modo_robo = ["PARADO", "PASSEIA", "BRIGA"][robo.modo]
+		KEY_F1, KEY_F2, KEY_F3:
+			Qualidade.aplicar((e as InputEventKey).physical_keycode - KEY_F1 as Qualidade.Nivel, self)
 		KEY_H:
 			painel.ajuda = not painel.ajuda
 
@@ -291,6 +297,7 @@ func _luz() -> void:
 	a.fog_height_density = 0.35
 	var we := WorldEnvironment.new()
 	we.environment = a
+	ambiente = a
 	add_child(we)
 	var s := DirectionalLight3D.new()
 	s.rotation_degrees = Vector3(-55, 35, 0)

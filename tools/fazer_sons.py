@@ -72,4 +72,8 @@ x = t(0.3); grava("madeira", sum(np.sin(2 * np.pi * f * x) * env(x, 0.001, k) fo
 # motor da cadeira: laço exato de 1 s, só harmônicos inteiros
 x = t(1.0); s = sum(np.sin(2 * np.pi * 58 * h * x + h) / h ** 1.2 for h in range(1, 14)) + 0.25 * np.sin(2 * np.pi * 696 * x) * (1 + 0.3 * np.sin(2 * np.pi * 8 * x))
 grava("motor", s, 0.4, True)
+# ambiente do estúdio vazio: zumbido de transformador, ar parado e um chiado de TV ao longe (laço de 12 s)
+x = t(12.0); w = ruido(len(x)); ar = filtro(w, 40, 260) * 2.2; chi = filtro(ruido(len(x)), 2500, 7000) * .10 * (1 + .5 * np.sin(2 * np.pi * x / 6))
+z = sum(np.sin(2 * np.pi * 60 * h * x + h * 1.3) * a for h, a in ((1, .5), (2, .8), (3, .25), (4, .35), (6, .12))) * .10 * (1 + .25 * np.sin(2 * np.pi * x / 4)) + ar * (1 + .4 * np.sin(2 * np.pi * x / 12)) + chi
+grava("ambiente", z, 0.5, True)
 print("sons:", len(os.listdir(SAIDA)))
