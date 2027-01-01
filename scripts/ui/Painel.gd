@@ -71,7 +71,7 @@ func _draw() -> void:
 		for i in l.size():
 			_texto(_forte, l[i][0], Vector2(54, 68 + i * 29), 16, AMARELO)
 			_texto(_media, l[i][1], Vector2(180, 68 + i * 29), 16, TINTA)
-	_texto(_media, "ARENA DE TESTE   %d QPS" % Engine.get_frames_per_second(), Vector2(w - 262, 52), 15, Color(TINTA, 0.75))
+	_texto(_media, "ARENA DE TESTE %s   %d QPS" % [ProjectSettings.get_setting("application/config/version"), Engine.get_frames_per_second()], Vector2(w - 312, 52), 15, Color(TINTA, 0.75))
 
 
 func _mostrador(c: Vector2, nome: String, cheio: float, cor: Color, brilho: float) -> void:

@@ -4,8 +4,9 @@ config_version=5
 [application]
 
 config/name="Fora do Ar"
-config/version="0.2.0"
+config/version="0.2.1"
 run/main_scene="res://scenes/Arena.tscn"
+config/icon="res://icone.png"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [autoload]
@@ -16,6 +17,7 @@ Sons="*res://scripts/mundo/Sons.gd"
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
+window/size/mode=2
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 

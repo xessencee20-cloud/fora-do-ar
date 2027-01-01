@@ -4,6 +4,9 @@
 | Nome | Versão | Licença | Para quê |
 |---|---|---|---|
 | [Godot](https://github.com/godotengine/godot/releases/tag/4.7.2-stable) | 4.7.2-stable, SHA-512 conferido | MIT | motor e exportação |
+| Go | 1.27.5 | BSD | atualizador automático |
+| NSIS | 3.09 | zlib/libpng | instalador |
+| Wine | 9.0 | LGPL | testar instalador e atualização fora do Windows |
 
 ## Skills (3, só texto, lidas por inteiro; nada instalado no PC do dono)
 Fonte: [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills), versão `1963ef1e45628f2e7ade9acf23ef5f2cb09c0c74`, licença Apache 2.0.

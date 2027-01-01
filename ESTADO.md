@@ -1,6 +1,6 @@
 # ESTADO: Fora do Ar
 
-Leia este arquivo primeiro ao continuar num chat novo. Versão 0.2.0, 1º de janeiro de 2027.
+Leia este arquivo primeiro ao continuar num chat novo. Versão 0.2.1, 1º de janeiro de 2027.
 
 ## Onde estamos
 
@@ -10,7 +10,9 @@ Leia este arquivo primeiro ao continuar num chat novo. Versão 0.2.0, 1º de jan
 | 2. Boneco jogável (cenário cinza) | pronta nos testes automáticos; **falta o dono jogar e aprovar a sensação** |
 | 3. Online com atraso simulado | não começou |
 | 4. Uma prova com visual final | não começou |
-| 5 a 7 | não começaram |
+| 5. Partida inteira | não começou |
+| 6. Instalador | adiantado a pedido: instalador e atualização automática prontos |
+| 7. Até 12 provas | não começou |
 
 Regra do projeto: não ir para a etapa 5 com a 2 ruim.
 
@@ -34,9 +36,17 @@ Regra do projeto: não ir para a etapa 5 com a 2 ruim.
 - **Duelo final:** sem armas. Empurrão num palco que encolhe.
 - Todo cenário com rampa; vão baixo de no mínimo 1,30 m.
 
+## Instalador e atualização automática
+
+- Repositório: `xessencee20-cloud/fora-do-ar`. Criado privado (daqui só dá para criar assim). **A atualização automática só funciona com ele público**, porque o jogo baixa sem senha.
+- O atalho abre `Atualizador.exe` (Go, `tools/atualizador/`): lê `lista.json` da branch `updates`, baixa só o que mudou, confere o SHA-256, troca tudo de uma vez e abre o jogo. Sem internet, abre a versão instalada.
+- A branch `updates` tem sempre um commit só, com a última versão.
+- Para lançar versão nova: subir `config/version` no `project.godot`, rodar `installer/montar.sh` e `installer/publicar.sh`. Também enviar o instalador para a página de Releases.
+- Diferente do Show do Buiu, a atualização troca o `.pck` inteiro em vez de carregar um remendo por cima: o remendo não alcança o que já foi carregado na abertura.
+
 ## O que não foi testado
 
-- Windows de verdade, placa de vídeo, quadros por segundo, som ouvido por gente, controle físico.
+- Windows de verdade, placa de vídeo, quadros por segundo, som ouvido por gente, controle físico. Instalar, atualizar, abrir e desinstalar foram testados no Wine 9, um simulador de Windows. Lá o jogo só abre com `WINEDLLOVERRIDES=dinput8=`; o executável oficial do Godot tem o mesmo erro, então é do Wine.
 - Internet: nada de rede existe ainda.
 - As fotos saíram de uma máquina sem placa de vídeo, com Vulkan por software.
 
@@ -57,5 +67,5 @@ Regra do projeto: não ir para a etapa 5 com a 2 ruim.
 godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 res://tests/Rodar.tscn     # testes
 GODOT=godot tools/fotos.sh                                           # fotos em fotos/
-godot --headless --path . --export-release "Windows" build/win64/ForaDoAr.exe
+installer/montar.sh && installer/publicar.sh                         # instalador e atualização
 ```
