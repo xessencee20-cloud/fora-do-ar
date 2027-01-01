@@ -1,0 +1,10 @@
+# Créditos
+
+| O quê | De onde | Licença |
+|---|---|---|
+| Modelos, texturas e retratos dos 7 personagens; `Gestos.gd` e `FaceFx.gd` | Show do Buiu 3D (github.com/xessencee20-cloud/show-do-buiu-3d), do próprio dono | do dono |
+| Fonte Montserrat | The Montserrat Project Authors, copiada do Show do Buiu | SIL OFL 1.1 (`assets/fonts/OFL.txt`) |
+| Todos os sons | calculados por `tools/fazer_sons.py` | do dono |
+| Godot Engine | godotengine.org | MIT |
+
+Nenhum arquivo do UNFIT foi usado. Observação: a regra do projeto pede CC0 ou CC BY; a fonte é OFL, que também permite uso livre em jogo.

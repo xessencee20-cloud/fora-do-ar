@@ -1,0 +1,402 @@
+extends Node
+## Testes da etapa 2. Uso: godot --headless --path . --fixed-fps 60 res://tests/Rodar.tscn
+## Cada medida é tirada duas vezes, com o Buiu e com o Essency, e as duas têm que bater.
+
+var ok := 0
+var falhou := 0
+var arena: Arena
+var a: Jogador
+var b: Jogador
+var ca := Comando.new()
+var cb := Comando.new()
+
+
+func _ready() -> void:
+	for t in ["t_comando", "t_movimento", "t_rampa", "t_tunel", "t_empurrao", "t_parede", "t_agarrar", "t_escapar", "t_objeto", "t_cair", "t_mole", "t_camera", "t_elenco", "t_robos"]:
+		if await call(t) != true:
+			falhou += 1
+			print("FALHOU ", t, ": não chegou ao fim")
+	print("Resultado: %d certos, %d errados" % [ok, falhou])
+	get_tree().quit(1 if falhou > 0 else 0)
+
+
+func certo(c: bool, nome: String) -> void:
+	if c:
+		ok += 1
+	else:
+		falhou += 1
+	print("  %s %s" % ["ok   " if c else "ERRO ", nome])
+
+
+func passos(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func nova(id_a := "buiu", id_b := "essency") -> void:
+	if arena != null:
+		arena.queue_free()
+		await get_tree().process_frame
+	arena = Arena.new()
+	arena.sozinho = false
+	add_child(arena)
+	await get_tree().process_frame
+	for j in arena.jogadores:
+		if j.id_personagem == id_a:
+			a = j
+		if j.id_personagem == id_b:
+			b = j
+	ca = Comando.new()
+	cb = Comando.new()
+	a.fonte = func(_j): return ca
+	b.fonte = func(_j): return cb
+	por(a, Vector3(-3, 0.02, 9), 0)
+	por(b, Vector3(3, 0.02, -9), 0)
+	await passos(10)
+
+
+func por(j: Jogador, p: Vector3, olhar: float) -> void:
+	j.renascer(p, olhar)
+	j.t_protecao = 0.0
+
+
+func perto(x: float, y: float, folga: float) -> bool:
+	return absf(x - y) <= folga
+
+
+func t_comando() -> bool:
+	print("comando pela rede")
+	var c := Comando.new()
+	c.mover = Vector2(0.5, -0.8)
+	c.botoes = Comando.CORRER | Comando.EMPURRAR
+	var d := Comando.desempacotar(c.empacotar())
+	certo(d.mover.distance_to(c.mover) < 0.01 and d.botoes == c.botoes, "ida e volta em 3 bytes")
+	certo(Comando.desempacotar(PackedByteArray([1, 2])).mover == Vector2.ZERO, "pacote torto vira parado")
+	certo(Comando.desempacotar(PackedByteArray([127, 127, 255])).mover.length() <= 1.001, "ninguém corre mais que o limite")
+	return true
+
+
+func t_movimento() -> bool:
+	print("correr e pular")
+	var r := {}
+	for quem in ["buiu", "essency"]:
+		await nova(quem, "essency" if quem == "buiu" else "buiu")
+		por(a, Vector3(-11, 0.02, 1.5), 0)
+		await passos(5)
+		ca.mover = Vector2(1, 0)
+		await passos(60)
+		var anda := a.velocity.length()
+		ca.botoes = Comando.CORRER
+		var x0 := a.global_position.x
+		await passos(90)
+		var corre := a.velocity.length()
+		var dist := a.global_position.x - x0
+		ca = Comando.new()
+		await passos(40)
+		var y0 := a.global_position.y
+		ca.botoes = Comando.PULAR
+		var alto := 0.0
+		for i in 60:
+			await get_tree().physics_frame
+			alto = maxf(alto, a.global_position.y - y0)
+		ca.botoes = 0
+		await passos(10)
+		ca.botoes = Comando.PULAR
+		var baixo := 0.0
+		for i in 50:
+			await get_tree().physics_frame
+			if i == 3:
+				ca.botoes = 0
+			baixo = maxf(baixo, a.global_position.y - y0)
+		r[quem] = [anda, corre, dist, alto, baixo]
+		print("   %s: anda %.2f m/s, corre %.2f m/s, %.2f m em 1,5 s, pulo %.2f m, pulinho %.2f m" % [quem, anda, corre, dist, alto, baixo])
+	for i in 5:
+		certo(perto(r["buiu"][i], r["essency"][i], 0.03), "igual para os dois: " + ["andar", "correr", "distância", "pulo", "pulinho"][i])
+	certo(perto(r["buiu"][1], Jogador.VEL_CORRER, 0.05), "chega na velocidade de corrida")
+	certo(r["buiu"][3] > 1.1 and r["buiu"][4] < r["buiu"][3] * 0.6, "segurar o botão pula mais alto")
+	return true
+
+
+func t_rampa() -> bool:
+	print("rampa")
+	var tempos := []
+	for quem in ["buiu", "essency"]:
+		await nova(quem, "essency" if quem == "buiu" else "buiu")
+		por(a, Vector3(-8.5, 0.02, 2.0), PI)
+		ca.mover = Vector2(0, -1)
+		ca.botoes = Comando.CORRER
+		var n := 0
+		while n < 240 and a.global_position.z > -8.0:
+			await get_tree().physics_frame
+			n += 1
+		tempos.append(n)
+		certo(a.global_position.y > 1.4, quem + " sobe a rampa em %.2f s" % (n / 60.0))
+	certo(absi(tempos[0] - tempos[1]) <= 1, "mesmo tempo para os dois")
+	return true
+
+
+func t_tunel() -> bool:
+	print("túnel baixo")
+	for quem in ["buiu", "essency"]:
+		await nova(quem, "essency" if quem == "buiu" else "buiu")
+		por(a, Vector3(-7.5, 0.02, 3.0), 0)
+		ca.mover = Vector2(0, 1)
+		await passos(150)
+		certo(a.global_position.z < 4.3, quem + " em pé não passa")
+		por(a, Vector3(-7.5, 0.02, 3.0), 0)
+		ca.botoes = Comando.AGACHAR
+		await passos(130)
+		ca.botoes = 0
+		await passos(10)
+		certo(a.agachado, quem + " não levanta debaixo do teto")
+		var topo := (a.get_meta("corpo") as Corpo).topo()
+		certo(topo < 1.30, quem + " agachado cabe no vão também no desenho (%.2f m)" % topo)
+		await passos(200)
+		certo(a.global_position.z > 9.0 and not a.agachado, quem + " agachado atravessa e levanta do outro lado")
+	return true
+
+
+func _empurra(quem: String, outro: String, correndo: bool, agachado: bool) -> Array:
+	await nova(quem, outro)
+	por(a, Vector3(-9 if correndo else -1.0, 0.02, 1.5), PI * 0.5)
+	por(b, Vector3(0, 0.02, 1.5), -PI * 0.5)
+	if agachado:
+		cb.botoes = Comando.AGACHAR
+	await passos(12)
+	if correndo:
+		ca.mover = Vector2(1, 0)
+		ca.botoes = Comando.CORRER
+		while a.global_position.x < -1.55:
+			await get_tree().physics_frame
+	ca.botoes |= Comando.EMPURRAR
+	await get_tree().physics_frame
+	ca = Comando.new()
+	var estados := {}
+	for i in 200:
+		await get_tree().physics_frame
+		estados[b.estado] = true
+	return [b.global_position.x, estados.has(Jogador.Estado.DESEQUILIBRADO), estados.has(Jogador.Estado.MOLE), b.estado == Jogador.Estado.LIVRE]
+
+
+func t_empurrao() -> bool:
+	print("empurrão")
+	var p1: Array = await _empurra("buiu", "essency", false, false)
+	var p2: Array = await _empurra("essency", "buiu", false, false)
+	var c1: Array = await _empurra("buiu", "essency", true, false)
+	var c2: Array = await _empurra("essency", "buiu", true, false)
+	var g: Array = await _empurra("buiu", "essency", false, true)
+	print("   parado: Buiu joga Essency a %.2f m, Essency joga Buiu a %.2f m" % [p1[0], p2[0]])
+	print("   correndo: %.2f m e %.2f m; em quem está agachado: %.2f m" % [c1[0], c2[0], g[0]])
+	certo(p1[0] > 1.3 and p1[1] and not p1[2], "parado desequilibra sem derrubar")
+	certo(c1[2] and c2[2] and c1[0] > p1[0] + 0.7, "correndo derruba e joga mais longe")
+	certo(perto(p1[0], p2[0], 0.05) and perto(c1[0], c2[0], 0.15), "mesma força para os dois")
+	certo(g[0] < p1[0] * 0.5 and not g[2], "agachar segura o tranco")
+	certo(p1[3] and c1[3] and c2[3], "todo mundo volta a jogar")
+	# recarga
+	await nova()
+	por(a, Vector3(0, 0.02, 0), 0)
+	var golpes := [0]
+	a.evento.connect(func(n, _d): if n == "empurrao_golpe": golpes[0] += 1)
+	for i in 120:
+		ca.botoes = Comando.EMPURRAR if i % 4 < 2 else 0
+		await get_tree().physics_frame
+	certo(golpes[0] in [2, 3], "apertar sem parar não vence a recarga (%d golpes em 2 s)" % golpes[0])
+	return true
+
+
+func t_parede() -> bool:
+	print("parede")
+	await nova()
+	por(a, Vector3(7.5, 0.02, 8.85), 0)
+	por(b, Vector3(7.5, 0.02, 10.15), 0)
+	await passos(10)
+	var z := b.global_position.z
+	ca.botoes = Comando.EMPURRAR
+	await passos(40)
+	certo(perto(b.global_position.z, z, 0.05) and b.estado == Jogador.Estado.LIVRE, "empurrão não atravessa parede")
+	ca.botoes = 0
+	await passos(40)
+	ca.botoes = Comando.AGARRAR
+	await passos(30)
+	certo(a.carga == null, "mão não atravessa parede")
+	return true
+
+
+func t_agarrar() -> bool:
+	print("agarrar e arremessar")
+	var longe := []
+	for quem in ["buiu", "essency"]:
+		await nova(quem, "essency" if quem == "buiu" else "buiu")
+		por(a, Vector3(-5, 0.02, 1.5), PI * 0.5)
+		por(b, Vector3(-4.0, 0.02, 1.5), 0)
+		await passos(8)
+		ca.botoes = Comando.AGARRAR
+		await passos(12)
+		ca.botoes = 0
+		certo(a.carga == b and b.estado == Jogador.Estado.CARREGADO, quem + " ergue o outro")
+		ca.mover = Vector2(1, 0)
+		ca.botoes = Comando.CORRER
+		await passos(20)
+		certo(a.velocity.length() < Jogador.VEL_CARREGANDO + 0.1, "carregando anda mais devagar")
+		ca.botoes = 0
+		ca.mover = Vector2.ZERO
+		await passos(15)
+		var x0 := a.global_position.x
+		ca.botoes = Comando.EMPURRAR
+		await passos(2)
+		certo(a.carga == null and b.estado == Jogador.Estado.MOLE, "arremessa e o outro vira boneco mole")
+		await passos(220)
+		longe.append(b.global_position.x - x0)
+		certo(b.estado == Jogador.Estado.LIVRE and b.collision_layer == 2, "e levanta inteiro")
+	print("   distância: %.2f m e %.2f m" % longe)
+	certo(perto(longe[0], longe[1], 0.1), "mesma distância para os dois")
+	return true
+
+
+func t_escapar() -> bool:
+	print("se soltar")
+	var t := []
+	for aperta in [false, true]:
+		await nova()
+		por(a, Vector3(0, 0.02, 1.5), PI * 0.5)
+		por(b, Vector3(1.0, 0.02, 1.5), 0)
+		await passos(8)
+		ca.botoes = Comando.AGARRAR
+		await passos(12)
+		ca.botoes = 0
+		var n := 0
+		while b.estado == Jogador.Estado.CARREGADO and n < 400:
+			cb.botoes = Comando.PULAR if aperta and n % 10 < 5 else 0
+			await get_tree().physics_frame
+			n += 1
+		t.append(n / 60.0)
+		certo(a.carga == null and b.estado != Jogador.Estado.CARREGADO, "se solta em %.2f s%s" % [n / 60.0, " apertando pular" if aperta else " sem fazer nada"])
+	certo(t[1] < t[0] * 0.6, "apertar ajuda de verdade")
+	return true
+
+
+func t_objeto() -> bool:
+	print("caixa")
+	await nova()
+	var o := arena.caixa(Vector3(1.0, 0.4, 0))
+	por(a, Vector3(0, 0.02, 0), PI * 0.5)
+	por(b, Vector3(4.2, 0.02, 0), 0)
+	await passos(20)
+	ca.botoes = Comando.AGARRAR
+	await passos(12)
+	ca.botoes = 0
+	certo(a.carga == o, "pega a caixa")
+	await passos(10)
+	ca.botoes = Comando.EMPURRAR
+	var caiu := false
+	for i in 90:
+		await get_tree().physics_frame
+		caiu = caiu or b.estado == Jogador.Estado.MOLE
+	certo(caiu, "caixa arremessada derruba quem está na frente")
+	return true
+
+
+func t_cair() -> bool:
+	print("cair do cenário")
+	await nova()
+	por(b, Vector3(12.2, 0.02, 2), 0)
+	por(a, Vector3(11.2, 0.02, 2), PI * 0.5)
+	await passos(5)
+	ca.botoes = Comando.EMPURRAR
+	await passos(3)
+	ca.botoes = 0
+	var fundo := 0.0
+	for i in 240:
+		await get_tree().physics_frame
+		fundo = minf(fundo, b.global_position.y)
+	certo(fundo < Arena.QUEDA, "empurrado para fora")
+	certo(b.estado == Jogador.Estado.LIVRE and b.global_position.y > -0.1, "volta para o começo")
+	return true
+
+
+func t_mole() -> bool:
+	print("boneco mole")
+	for quem in ["buiu", "essency"]:
+		await nova(quem, "essency" if quem == "buiu" else "buiu")
+		por(a, Vector3(0, 0.02, 0), 0)
+		await passos(5)
+		a.receber_golpe(Vector3.RIGHT, 9.5, null, true)
+		var corpo: Corpo = a.get_meta("corpo")
+		var pior := 0.0
+		var em_pe := 0.0
+		var n := 0
+		while a.estado == Jogador.Estado.MOLE and n < 300:
+			await get_tree().physics_frame
+			n += 1
+			if corpo._mole.ativo and n > 20:
+				em_pe = corpo._mole._principal.global_basis.y.y
+				pior = maxf(pior, corpo._mole._principal.global_position.distance_to(a.global_position + Vector3.UP * 0.3))
+		certo(n / 60.0 < Jogador.MOLE_MAX + 0.5, "%s fica mole por %.2f s" % [quem, n / 60.0])
+		if quem == "essency":
+			certo(em_pe > 0.9, "a cadeira termina sobre as rodas")
+		certo(pior < 0.6, "desenho acompanha a posição real (desvio máximo %.2f m)" % pior)
+		await passos(50)
+		certo(a.estado == Jogador.Estado.LIVRE and not corpo._mole.ativo, "levanta")
+	return true
+
+
+func t_camera() -> bool:
+	print("câmera")
+	await nova()
+	por(a, Vector3(9.9, 0.02, 8.6), 0)
+	var cam := arena.camera
+	cam.seguir(a)
+	var dentro := 0
+	for i in 180:
+		cam.girar(Vector2(TAU / 180.0, 0.0))
+		await get_tree().process_frame
+		await get_tree().physics_frame
+		var q := PhysicsPointQueryParameters3D.new()
+		q.position = cam.global_position
+		q.collision_mask = 1
+		if not arena.get_world_3d().direct_space_state.intersect_point(q, 1).is_empty():
+			dentro += 1
+	certo(dentro == 0, "volta inteira no canto sem entrar na parede")
+	return true
+
+
+func t_elenco() -> bool:
+	print("os 7 personagens")
+	await nova()
+	for p in Elenco.LISTA:
+		var j := a if p["id"] == "buiu" else (b if p["id"] == "essency" else arena.nascer(p["id"], Vector3(0, 0.05, 0), 0))
+		await passos(20)
+		var topo := (j.get_meta("corpo") as Corpo).topo()
+		certo(topo > 1.35 and topo < 1.75, "%s monta em pé (%.2f m)" % [p["nome"], topo])
+	return true
+
+
+func t_robos() -> bool:
+	print("dois robôs brigando por 60 s")
+	await nova()
+	var r1 := Robo.new()
+	var r2 := Robo.new()
+	seed(3)
+	r1.modo = Robo.Modo.BRIGA
+	r2.modo = Robo.Modo.BRIGA
+	r1.inimigo = b
+	r2.inimigo = a
+	a.fonte = r1.comando
+	b.fonte = r2.comando
+	por(a, Vector3(-3, 0.02, 1), 0)
+	por(b, Vector3(3, 0.02, 1), 0)
+	var conta := {}
+	for j in [a, b]:
+		j.evento.connect(func(n, _d): conta[n] = int(conta.get(n, 0)) + 1)
+	var ruim := 0
+	for i in 3600:
+		await get_tree().physics_frame
+		for j in [a, b]:
+			if not j.global_position.is_finite() or j.global_position.y < -40.0:
+				ruim += 1
+			if (j.estado == Jogador.Estado.CARREGADO) != (j.carregador != null):
+				ruim += 1
+	print("   ", conta)
+	certo(ruim == 0, "nenhum estado impossível")
+	certo(int(conta.get("empurrao_acerta", 0)) > 5 and int(conta.get("levanta", 0)) > 1, "a briga acontece")
+	return true
