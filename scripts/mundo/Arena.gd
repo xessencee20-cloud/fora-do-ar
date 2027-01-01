@@ -28,6 +28,7 @@ func _ready() -> void:
 	add_child(camera)
 	camera.current = true
 	efeitos.tremer.connect(camera.tremer)
+	efeitos.coice.connect(camera.coice)
 	controles = Controles.new()
 	controles.camera = camera
 	add_child(controles)
@@ -59,6 +60,7 @@ func nascer(id: String, onde: Vector3, olhar: float) -> Jogador:
 	j.set_meta("corpo", c)
 	j.set_meta("inicio", [onde, olhar])
 	efeitos.escutar(j)
+	Qualidade.vestir(c)
 	jogadores.append(j)
 	return j
 
@@ -84,6 +86,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			painel.modo_robo = ["PARADO", "PASSEIA", "BRIGA"][robo.modo]
 		KEY_F1, KEY_F2, KEY_F3:
 			Qualidade.aplicar((e as InputEventKey).physical_keycode - KEY_F1 as Qualidade.Nivel, self)
+		KEY_V: # compara o acabamento novo com o antigo na mesma partida
+			Visual.novo = not Visual.novo
 		KEY_H:
 			painel.ajuda = not painel.ajuda
 

@@ -6,6 +6,7 @@ const PASTA := "res://assets/materiais/"
 # nome: [textura, tinta, repetições por metro, opções]
 const TAB := {
 	"concreto": ["concreto", "ffffff", 0.17, {"sujo": 0.45}],
+	"piso": ["concreto", "b9b4ac", 0.17, {"sujo": 0.36, "relevo": 0.30, "aspereza": 0.60}], # chão de estúdio: pintado, liso e meio brilhante
 	"palco": ["palco", "ffffff", 0.62, {"quina": 0.8, "quina_cor": "7a5532", "sujo": 0.25}],
 	"tijolo": ["tijolo", "ffffff", 0.36, {"sujo": 0.5}],
 	"compensado": ["compensado", "f2dcc0", 0.7, {"sujo": 0.35}],

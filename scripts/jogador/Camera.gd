@@ -15,6 +15,8 @@ var _dist := DIST
 var _foco := Vector3.ZERO
 var _trauma := 0.0
 var _t := 0.0
+var _empurra := Vector3.ZERO # velocidade do coice
+var _desvio := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -51,6 +53,11 @@ func tremer(forca: float, onde: Vector3) -> void:
 	_trauma = minf(_trauma + forca * longe * tremor_ligado, 0.85)
 
 
+## Empurrãozinho da câmera na direção da pancada, que volta sozinho. Desliga junto com o tremor.
+func coice(dir: Vector3, forca: float) -> void:
+	_empurra += dir * forca * 0.9 * tremor_ligado
+
+
 ## Direção do teclado ou do direcional, vista pela câmera, em direção do mundo
 func para_o_mundo(v: Vector2) -> Vector2:
 	var f := Vector2(-sin(giro), -cos(giro))
@@ -78,7 +85,9 @@ func _process(delta: float) -> void:
 	fov = lerpf(fov, 62.0 + clampf((v - 3.5) * 1.8, 0.0, 6.0), 1.0 - exp(-5.0 * delta))
 	var q := _trauma * _trauma
 	var tr := Vector3(sin(_t * 61.0) + sin(_t * 37.0), sin(_t * 53.0 + 1.0) + sin(_t * 41.0), 0.0) * 0.5 * q
-	global_position = _foco + atras * _dist
+	_empurra += (-_desvio * 260.0 - _empurra * 22.0) * minf(delta, 0.03)
+	_desvio = (_desvio + _empurra * minf(delta, 0.03)).limit_length(0.16)
+	global_position = _foco + atras * _dist + _desvio
 	look_at(_foco + Vector3.UP * 0.05)
 	rotate_object_local(Vector3.RIGHT, tr.x * 0.035)
 	rotate_object_local(Vector3.UP, tr.y * 0.035)

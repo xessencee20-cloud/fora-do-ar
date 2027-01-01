@@ -19,10 +19,24 @@ func _ready() -> void:
 		"sala": [Vector3(-4.2, 1.7, 1.2), Vector3(-8.9, 1.1, -4.2), 58],
 		"bastidor": [Vector3(0.3, 2.1, 1.6), Vector3(8.2, 1.0, 5.5), 62],
 		"camera": [Vector3(1.5, 1.7, -7.6), Vector3(-0.1, 2.15, -10.3), 42],
+		"chao": [Vector3(-3.4, 2.6, 6.6), Vector3(1.2, 0.2, 0.2), 58],
+		"caixa": [Vector3(0.4, 1.7, 3.4), Vector3(1.9, 0.25, 1.0), 40],
 		"bonecos": [Vector3(0.2, 1.15, 2.4), Vector3(0, 0.85, 6.0), 40],
 	}
 	var quer: Array = Array(arg.slice(1)) if arg.size() > 1 else vistas.keys()
 	for v in quer:
+		if v == "caras": # o apresentador visto de onde se joga
+			for c in (["vigia", "ri", "bravo", "para"] if OS.has_environment("POUCAS") else Apresentador.CARA.keys()):
+				e.apresentador.avisar(c)
+				cam.fov = 40
+				cam.look_at_from_position(Vector3(0, 2.0, 1.5), Vector3(0, 3.2, -15))
+				cam.current = true
+				for i in 40:
+					e.apresentador.atualizar(0.05, Vector3.ZERO)
+				await q(3)
+				await foto("cara_" + c)
+			e.apresentador.avisar("")
+			continue
 		if v == "jogo" or v == "acao":
 			await jogo(v)
 			continue

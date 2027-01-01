@@ -17,6 +17,7 @@ var gesto := "" # gesto de Gestos.gd tocado quando está parado (lobby, placar)
 var _g := {}
 var _p := {}
 var rosto: Rosto
+var cabelo: Cabelo
 var _mole: BonecoMole
 var _pose_mole: Array = [] # [posição, rotação] de cada osso quando começou a levantar
 var _fase := 0.0
@@ -30,12 +31,52 @@ var _t_gesto := 0.0
 var _pos_ult := Vector3.ZERO
 var _passo_ant := 0
 
+## O que só se vê: errou o empurrão, freou de repente. Efeitos.gd escuta.
+signal mostrou(nome: String, dados: Dictionary)
+
+# Jeito de correr e de ficar parado: [quique, braço, inclinação, balanço do corpo, balanço da cabeça, gestos de quem espera]
+const ESTILO := {
+	"buiu": [1.10, 1.15, 1.0, 1.25, 1.0, ["danca", "fala_chama", "ombros"]],
+	"windust": [0.75, 0.80, 0.70, 0.70, 0.7, ["pensar", "fala_duas", "pensar"]],
+	"essency": [1.0, 1.0, 1.0, 1.0, 1.0, ["pensar", "fala_abre", "clapping"]],
+	"juju": [1.30, 0.85, 0.90, 0.90, 1.1, ["two_hand_wave", "mao_boca", "ombros"]],
+	"nynxy": [1.15, 1.20, 1.10, 1.10, 1.3, ["danca", "two_hand_wave", "fala_publico"]],
+	"remix": [0.90, 1.00, 1.30, 0.80, 0.8, ["ombros", "pointing_forward", "fala_peito"]],
+	"fainho": [1.00, 0.90, 0.90, 1.00, 1.6, ["danca", "clapping", "pensar"]],
+}
+var _est: Array
+# molas do corpo: inclina para a frente, para o lado, amassa/estica, cabeça atrasada (frente e lado)
+var _m_f := Mola.new(2.5, 0.30)
+var _m_l := Mola.new(2.5, 0.32)
+var _m_q := Mola.new(4.4, 0.26)
+var _m_cf := Mola.new(3.3, 0.24)
+var _m_cl := Mola.new(3.3, 0.24)
+var _m_mao := {} # mãos que passam do ponto
+var _ex_tr := Vector3.ZERO
+var _ex_ca := Vector3.ZERO
+var _ex_inc := Vector3.ZERO
+var _amassa := Vector3.ZERO # direção e quanto, na pancada recebida
+var _t_freia := 9.0
+var _t_erro := 9.0
+var _t_acordou := 9.0
+var _acertou := false
+var _vh_ant := 0.0
+var _vira := 0.0
+var _t_parado := 0.0
+var _ato := ""
+var _t_ato := 0.0
+var _prox_ato := randf_range(5.0, 9.0)
+var _t_vizinho := 0.0
+var _vizinho := Vector3.ZERO
+var _tem_vizinho := false
+
 
 func montar(dono: Jogador) -> void:
 	jogador = dono
 	top_level = true
 	var ficha := Elenco.achar(dono.id_personagem)
 	cadeira = ficha["cadeira"]
+	_est = ESTILO[ficha["id"]]
 	var caminho := "res://assets/bonecos/%s.scn" % ficha["id"]
 	modelo = (load(caminho) as PackedScene).instantiate()
 	add_child(modelo)
@@ -54,6 +95,9 @@ func montar(dono: Jogador) -> void:
 	assert(not _g.is_empty(), "esqueleto sem os 20 ossos esperados")
 	escala = float(ficha["altura"]) / malha.get_aabb().size.y
 	modelo.scale = Vector3.ONE * escala
+	cabelo = Cabelo.criar(ficha["id"], rosto.mat)
+	if cabelo != null:
+		modelo.add_child(cabelo)
 	_mole = BonecoMole.new()
 	add_child(_mole)
 	_mole.preparar(self, _g)
@@ -66,12 +110,58 @@ func _ao_evento(nome: String, d: Dictionary) -> void:
 		"pouso":
 			_t_pouso = 0.0
 			_forca_pouso = d["forca"]
+			_m_q.bater(-2.0 - 4.2 * float(d["forca"]))
+			_m_cf.bater(2.2 * float(d["forca"]))
+			if d["forca"] > 0.75:
+				rosto.sentir("ufa", 0.45)
+		"pulo":
+			_m_q.bater(3.4)
+			_m_cf.bater(-1.6)
+		"empurrao_prepara":
+			_acertou = false
+			rosto.sentir("forca", 0.16)
+		"empurrao_golpe":
+			_m_q.bater(2.2)
+			rosto.sentir("grito", 0.30)
+		"empurrao_acerta":
+			_acertou = true
+			_m_f.bater(-3.5)
+			_m_cf.bater(3.0)
+			rosto.sentir("alegre", 1.2)
+		"levou":
+			var local: Vector3 = (d["dir"] as Vector3).rotated(Vector3.UP, -frente_visual)
+			_amassa = local * clampf(float(d["forca"]) / 9.0, 0.4, 1.1)
+			_m_f.bater(local.z * 3.0)
+			_m_l.bater(local.x * 3.0)
+			_m_cf.bater(-local.z * 6.0)
+			_m_cl.bater(local.x * 6.0)
+			rosto.sentir("susto", 0.75 if d["caiu"] else 0.5)
+		"foi_pego":
+			rosto.sentir("susto", 0.5)
+		"pegou":
+			_m_q.bater(-2.0)
+			rosto.sentir("forca", 0.5)
+		"arremessou":
+			_m_q.bater(2.6)
+			_m_f.bater(4.0)
+			rosto.sentir("grito", 0.35)
+		"escapou":
+			rosto.sentir("alegre", 1.0)
+		"quicou":
+			rosto.sentir("susto", 0.35)
 		"se_debate":
 			_t_debate = 0.0
 		"levanta":
+			_t_acordou = 0.0
+			rosto.sentir("bravo", 1.5)
 			_guardar_pose_mole()
 			_mole.parar()
 		"renasceu":
+			for m: Mola in [_m_f, _m_l, _m_q, _m_cf, _m_cl]:
+				m.zerar()
+			_m_mao.clear()
+			if cabelo != null:
+				cabelo.reiniciar()
 			_mole.parar()
 			_pose_mole = []
 			_pos_ult = jogador.global_position
@@ -91,10 +181,41 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	if jogador == null:
 		return
+	_desenhar(delta)
+	_secundario(delta)
+
+
+## Depois da pose pronta: o que é puxado por ela
+func _secundario(delta: float) -> void:
+	var inv := modelo.global_transform.affine_inverse() * esqueleto.global_transform
+	if cadeira:
+		var h: int = _g["idx"]["hips"]
+		var q := inv * esqueleto.get_bone_global_pose(h) * malha.skin.get_bind_pose(h)
+		rosto.mat.set_shader_parameter("quadril", q)
+		rosto.mat.set_shader_parameter("quadril_inv", q.affine_inverse())
+	if cabelo != null:
+		cabelo.visible = Visual.novo
+		cabelo.transparency = malha.transparency
+		var b: int = _g["idx"]["head"]
+		var c := inv * esqueleto.get_bone_global_pose(b) * malha.skin.get_bind_pose(b)
+		if cabelo.p["longo"]:
+			rosto.mat.set_shader_parameter("cabeca", c)
+			rosto.mat.set_shader_parameter("cabeca_inv", c.affine_inverse())
+		if Visual.novo:
+			cabelo.atualizar(delta, modelo.global_transform * c, c)
+		else:
+			cabelo.parar()
+
+
+func _desenhar(delta: float) -> void:
 	_t += delta
 	_t_pouso += delta
 	_t_debate += delta
+	_t_freia += delta
+	_t_erro += delta
+	_t_acordou += delta
 	_onde(delta)
+	_sentir(delta)
 	rosto.atualizar(delta, jogador.velocity.dot(jogador.vetor_frente()) * delta if jogador.is_on_floor() and not _mole.ativo else 0.0)
 	if _mole.ativo:
 		_zerar_modelo()
@@ -108,6 +229,14 @@ func _process(delta: float) -> void:
 	var f := 1.0 if _p.is_empty() else 1.0 - exp(-k * delta)
 	for c in alvo:
 		_p[c] = alvo[c] if not _p.has(c) else lerp(_p[c], alvo[c], f)
+	if Visual.novo and not parado:
+		_molas(delta, alvo, k)
+	elif not Visual.novo:
+		_ex_tr = Vector3.ZERO
+		_ex_ca = Vector3.ZERO
+		_ex_inc = Vector3.ZERO
+		_amassa = Vector3.ZERO
+		_m_q.zerar()
 	_resolver(_p)
 	if jogador.estado == Jogador.Estado.LEVANTANDO and not _pose_mole.is_empty():
 		_misturar_levantar(smoothstep(0.0, 1.0, jogador.t_estado / Jogador.LEVANTAR_TEMPO))
@@ -213,6 +342,11 @@ func _alvo(delta: float) -> Dictionary:
 			var q := Gestos.pose(gesto, _t_gesto, 2.5, 0.0, 0.0, cadeira, _g)
 			for k in q:
 				p[k] = q[k]
+		elif Visual.novo and _ato != "" and anda < 0.1:
+			var q := Gestos.pose(_ato, _t_ato, 2.6, 0.0, 0.0, cadeira, _g)
+			for k in q:
+				p[k] = q[k]
+			p["_k"] = 12.0
 		elif anda > 0.02 and not cadeira:
 			var amp := lerpf(0.55, 1.05, corre) * anda
 			p["pe"] = s * amp + 0.15 * corre
@@ -228,12 +362,28 @@ func _alvo(delta: float) -> Dictionary:
 			p["me"].y += maxf(0.0, -s) * br * 0.5 * anda
 			p["md"].y += maxf(0.0, s) * br * 0.5 * anda
 			p["_k"] = 34.0
+			if Visual.novo:
+				p["y"] *= float(_est[0])
+				p["tr"] = Vector3(p["tr"].x * float(_est[2]), p["tr"].y * float(_est[3]), s * 0.06 * anda * float(_est[3]))
+				p["ca"] = Vector3(-0.12 * corre - absf(c) * 0.06 * float(_est[4]) * anda, s * 0.10 * anda * float(_est[3]), s * 0.07 * anda * float(_est[4]))
+				p["sq"] = 1.0 + (absf(c) - 0.55) * 0.055 * float(_est[0]) * corre # amassa no passo, estica no salto
+				var rb := br * float(_est[1])
+				p["me"].z = lerpf(p["me"].z, 0.05 + corre * 0.06 - s * rb, anda)
+				p["md"].z = lerpf(p["md"].z, 0.05 + corre * 0.06 + s * rb, anda)
 		elif cadeira:
 			# Cadeira: o corpo acompanha a arrancada; correndo, ele se joga para a frente
 			p["tr"] = Vector3(0.06 * anda + 0.26 * corre, 0.0, 0.0)
 			p["ca"] = Vector3(-0.16 * corre, sin(_t * 1.3) * 0.08, 0.0)
 			p["y"] = sin(_t * 31.0) * 0.004 * anda
-		p["inc"] += Vector3(_inclina.x * (-0.16 if cadeira else 0.20), 0.0, -_inclina.y * 0.22)
+		if not Visual.novo:
+			p["inc"] += Vector3(_inclina.x * (-0.16 if cadeira else 0.20), 0.0, -_inclina.y * 0.22)
+		else:
+			if _est[4] == 1.6 and anda < 0.1 and _ato == "": # Fainho acompanha a música do fone
+				var mu := sin(_t * 9.4)
+				p["ca"] += Vector3(0.07 * absf(mu), 0.0, 0.05 * sin(_t * 4.7))
+				p["y"] += absf(mu) * 0.006
+			if _t_freia < 0.30:
+				_pose_freada(p, 1.0 - smoothstep(0.10, 0.30, _t_freia))
 	else:
 		_pose_no_ar(p, j.velocity.y)
 	if j.agachado:
@@ -244,7 +394,7 @@ func _alvo(delta: float) -> Dictionary:
 	# Amassa ao cair no chão
 	if _t_pouso < 0.28 and no_chao:
 		var q := sin(_t_pouso / 0.28 * PI) * _forca_pouso
-		p["sq"] -= 0.20 * q
+		p["sq"] -= (0.05 if Visual.novo else 0.20) * q # o resto é da mola
 		p["tr"].x += 0.28 * q
 		p["je"] += 0.5 * q
 		p["jd"] += 0.5 * q
@@ -304,6 +454,19 @@ func _pose_empurrao(p: Dictionary, t: float, boca: Vector3) -> void:
 		p["pd"] = -0.80
 		p["je"] = 0.5
 		p["_k"] = 75.0
+	elif Visual.novo and not _acertou:
+		# não pegou ninguém: o peso segue sozinho, ele quase tropeça e roda os braços
+		var q := 1.0 - smoothstep(g + 0.10, Jogador.EMP_TOTAL, t)
+		var w := t * 30.0
+		p["me"] = (p["me"] as Vector3).lerp(_m(0.42, 0.66 + sin(w) * 0.16, 0.34 + cos(w) * 0.12), q)
+		p["md"] = (p["md"] as Vector3).lerp(_m(0.42, 0.66 - sin(w) * 0.16, 0.34 - cos(w) * 0.12), q)
+		p["tr"] = Vector3(0.74 * q, 0.16 * q, 0.0)
+		p["ca"] = Vector3(-0.46 * q, 0.0, 0.0)
+		p["inc"] = Vector3((0.10 if cadeira else 0.24) * q, 0, 0)
+		p["pe"] = 0.95 * q
+		p["pd"] = -0.75 * q
+		p["je"] = 0.7 * q
+		p["_k"] = 26.0
 	else:
 		var q := 1.0 - smoothstep(g + 0.05, Jogador.EMP_TOTAL, t)
 		p["me"] = (p["me"] as Vector3).lerp(_m(0.20, 0.66, 0.44), q)
@@ -313,6 +476,23 @@ func _pose_empurrao(p: Dictionary, t: float, boca: Vector3) -> void:
 		p["pe"] = 0.5 * q
 		p["pd"] = -0.4 * q
 		p["_k"] = 20.0
+
+
+## Freada: pés na frente, corpo para trás, braços abrindo para equilibrar. Na cadeira, o tronco é que vai e volta.
+func _pose_freada(p: Dictionary, q: float) -> void:
+	p["me"] = (p["me"] as Vector3).lerp(_m(0.46, 0.74, 0.20), q * 0.8)
+	p["md"] = (p["md"] as Vector3).lerp(_m(0.46, 0.66, 0.02), q * 0.8)
+	p["tr"] = (p["tr"] as Vector3).lerp(Vector3(-0.20, 0.10, 0.0), q)
+	p["ca"] = (p["ca"] as Vector3).lerp(Vector3(0.22, 0.0, 0.0), q)
+	p["_k"] = 30.0
+	if cadeira:
+		return
+	p["pe"] = lerpf(p["pe"], 0.72, q)
+	p["pd"] = lerpf(p["pd"], 0.30, q)
+	p["je"] = lerpf(p["je"], 0.15, q)
+	p["jd"] = lerpf(p["jd"], 0.75, q)
+	p["inc"] += Vector3(-0.16 * q, 0, 0)
+	p["y"] = lerpf(p["y"], -0.025, q)
 
 
 func _pose_no_ar(p: Dictionary, vy: float) -> void:
@@ -375,12 +555,127 @@ func _pose_carregado(p: Dictionary, lado: float) -> void:
 	p["_k"] = 22.0
 
 
+const TRONCO := ["spine", "spine1", "spine2", "neck", "head"]
+
+
+## Tudo que vem depois do movimento: inclina, passa do ponto, a cabeça chega atrasada.
+func _molas(delta: float, alvo: Dictionary, k: float) -> void:
+	var j := jogador
+	var vh := Vector3(j.velocity.x, 0, j.velocity.z).length()
+	var livre := j.estado == Jogador.Estado.LIVRE
+	var chao := j.is_on_floor()
+	# freou de repente ou virou: escorrega o pé
+	if livre and chao and _vh_ant > 4.2 and vh < _vh_ant - 1.6 and _t_freia > 0.45 and j.t_empurrao < 0.0:
+		_t_freia = 0.0
+		mostrou.emit("freou", {"dir": j.vetor_frente()})
+	_vh_ant = lerpf(_vh_ant, vh, 1.0 - exp(-9.0 * delta)) if vh < _vh_ant else vh
+	# golpe terminou sem pegar ninguém
+	if j.t_empurrao > Jogador.EMP_ANTECIPA + Jogador.EMP_GOLPE and not _acertou and _t_erro > 0.6:
+		_t_erro = 0.0
+		_m_cf.bater(2.5)
+		rosto.sentir("ops", 0.6)
+		mostrou.emit("errou", {"dir": j.vetor_frente()})
+	var li := float(_est[2])
+	var fx := clampf(_m_f.passo(_inclina.x * 0.24 * li, delta), -0.45, 0.45)
+	var lx := clampf(_m_l.passo(_inclina.y * 0.26 * li, delta), -0.45, 0.45)
+	var cf := clampf(_m_cf.passo(-_inclina.x * 0.20, delta), -0.45, 0.45)
+	var cl := clampf(_m_cl.passo(-_inclina.y * 0.22, delta), -0.45, 0.45)
+	_m_q.passo(0.0, delta)
+	if chao:
+		# no chão o pé segura: o tronco dobra mais do que o corpo tomba
+		_ex_inc = Vector3(fx * 0.45, 0.0, -lx * 0.55) * (0.5 if cadeira else 1.0)
+		_ex_tr = Vector3(fx * 0.70, 0.0, -lx * 0.55)
+	else:
+		_ex_inc = Vector3(fx, 0.0, -lx) * (0.5 if cadeira else 0.8)
+		_ex_tr = Vector3(fx, 0.0, -lx) * 0.3
+	_ex_ca = Vector3(cf, _vira, -cl)
+	# sacode a cabeça depois de levantar
+	if _t_acordou > 0.45 and _t_acordou < 1.15 and livre:
+		var q := _t_acordou - 0.45
+		_ex_ca.y += sin(q * 34.0) * 0.42 * (1.0 - smoothstep(0.25, 0.70, q))
+	_amassa = _amassa.lerp(Vector3.ZERO, 1.0 - exp(-9.0 * delta))
+	# mãos: chegam um pouco além e voltam
+	for c in ["me", "md"]:
+		if not _m_mao.has(c):
+			_m_mao[c] = [_p[c], Vector3.ZERO]
+		var m: Array = _m_mao[c]
+		var w := k * 0.95
+		var n := maxi(1, ceili(delta * 120.0))
+		var dt := delta / n
+		for i in n:
+			m[1] += ((alvo[c] as Vector3 - m[0]) * w * w - (m[1] as Vector3) * 1.15 * w) * dt
+			m[0] += m[1] * dt
+		_p[c] = m[0]
+
+
+## Olha para quem está perto, muda o humor com o que está acontecendo e inventa o que fazer quando ninguém mexe.
+func _sentir(delta: float) -> void:
+	rosto.vivo = Visual.novo
+	if not Visual.novo:
+		return
+	var j := jogador
+	var E := Jogador.Estado
+	var vh := Vector3(j.velocity.x, 0, j.velocity.z).length()
+	var humor := "calmo"
+	match j.estado:
+		E.CARREGADO:
+			humor = "medo"
+		E.MOLE:
+			humor = "tonto" if j.t_estado > 0.5 else "susto"
+		E.DESEQUILIBRADO:
+			humor = "susto"
+		_:
+			if j.velocity.y < -7.0 and not j.is_on_floor():
+				humor = "medo"
+			elif j.carga != null or vh > 4.0:
+				humor = "foco"
+	rosto.humor(humor)
+	_t_vizinho -= delta
+	if _t_vizinho <= 0.0:
+		_t_vizinho = 0.12
+		_tem_vizinho = false
+		var perto := 5.5
+		for n: Node3D in get_tree().get_nodes_in_group("jogadores"):
+			if n == j or not (n as Jogador).has_meta("corpo"):
+				continue
+			var d := n.global_position - j.global_position
+			if d.length() < perto and d.normalized().dot(j.vetor_frente()) > -0.15:
+				perto = d.length()
+				_vizinho = n.global_position
+				_tem_vizinho = true
+	var vira := 0.0
+	if _tem_vizinho and j.estado == E.LIVRE and j.carga == null and _ato == "":
+		var l := (_vizinho - j.global_position).rotated(Vector3.UP, -frente_visual)
+		var a := atan2(l.x, l.z)
+		vira = clampf(a, -0.75, 0.75) * 0.55
+		rosto.olhar_para(Vector2(clampf((a - vira) * 1.3, -1, 1), clampf(l.y * 0.3, -0.6, 0.6)), 0.3)
+	_vira = lerpf(_vira, vira, 1.0 - exp(-7.0 * delta))
+	# parado há um tempo: cada um se distrai do seu jeito
+	var quieto := j.estado == E.LIVRE and vh < 0.1 and j.is_on_floor() and j.carga == null and j.t_empurrao < 0.0 and j.t_pegar < 0.0 and not j.agachado
+	_t_parado = _t_parado + delta if quieto else 0.0
+	if not quieto:
+		if _ato != "":
+			_ato = ""
+			_prox_ato = randf_range(5.0, 9.0)
+	elif _ato == "":
+		if _t_parado > _prox_ato and gesto == "":
+			_ato = (_est[5] as Array).pick_random()
+			_t_ato = 0.0
+			rosto.sentir("alegre" if _ato in ["danca", "two_hand_wave", "clapping"] else "calmo", 1.0)
+	else:
+		_t_ato += delta
+		if _t_ato > 2.6:
+			_ato = ""
+			_t_parado = 0.0
+			_prox_ato = randf_range(6.0, 13.0)
+
+
 # --- da pose aos ossos (mesma conta de Gestos.aplicar, com corpo inteiro inclinando) ---
 
 func _resolver(p: Dictionary) -> void:
 	var pos: Dictionary = _g["pos"]
-	var tr: Vector3 = p["tr"]
-	var ca: Vector3 = p["ca"]
+	var tr: Vector3 = p["tr"] + _ex_tr
+	var ca: Vector3 = p["ca"] + _ex_ca
 	var rt := Basis.from_euler(tr)
 	var rc := rt * Basis.from_euler(ca)
 	var h0: Vector3 = pos["head"]
@@ -447,22 +742,34 @@ func _resolver(p: Dictionary) -> void:
 		else:
 			gb = esqueleto.get_bone_rest(idx[o]).basis
 		esqueleto.set_bone_pose_rotation(idx[o], gb.get_rotation_quaternion())
-		esqueleto.set_bone_pose_position(idx[o], _g["local"][o])
+		var lo: Vector3 = _g["local"][o]
+		if cadeira and o in TRONCO: # a cadeira é rígida: quem amassa e estica é o tronco
+			lo *= 1.0 + clampf(_m_q.x, -0.14, 0.12)
+		esqueleto.set_bone_pose_position(idx[o], lo)
 		esqueleto.set_bone_pose_scale(idx[o], Vector3.ONE)
 	for n in estica:
 		for o in ["forearm", "hand"]:
 			esqueleto.set_bone_pose_position(idx[n + o], (_g["local"][n + o] as Vector3) * float(estica[n]))
 	# Corpo inteiro: amassa, sobe e inclina em torno do pé (ou das rodas)
-	var sq: float = 1.0 if cadeira else float(p["sq"])
-	var inc: Vector3 = p["inc"]
+	var sq: float = 1.0 if cadeira else float(p["sq"]) * (1.0 + clampf(_m_q.x, -0.16, 0.13))
+	var inc: Vector3 = p["inc"] + _ex_inc
 	modelo.scale = Vector3(escala / sqrt(sq), escala * sq, escala / sqrt(sq))
 	modelo.rotation = inc
+	var am := _amassa.length()
+	if am > 0.01 and not cadeira: # achata na direção da pancada
+		var d := _amassa / am
+		var a := am * 0.20
+		var s0 := Basis(Vector3(1.0 - a * d.x * d.x, 0, -a * d.x * d.z), Vector3(0, 1.0 + a * 0.45, 0), Vector3(-a * d.x * d.z, 0, 1.0 - a * d.z * d.z))
+		modelo.basis = s0 * modelo.basis
 	var off: Vector3 = p["off"]
 	# a roda ou o pé que fica embaixo não afunda no chão
 	var sobe := 0.0
 	if cadeira:
 		sobe = absf(sin(inc.x)) * 0.30 + absf(sin(inc.z)) * 0.30
 	modelo.position = Vector3(float(p["sx"]), float(p["y"]) * escala + sobe, 0.0) + off
+	if Visual.novo and jogador.t_pausa > 0.0 and jogador.estado in [Jogador.Estado.DESEQUILIBRADO, Jogador.Estado.MOLE]:
+		# no instante parado da pancada, quem levou vibra
+		modelo.position += _amassa.normalized() * sin(_t * 190.0) * 0.022
 
 
 # --- do chão para em pé ---
@@ -490,6 +797,11 @@ func _misturar_levantar(k: float) -> void:
 ## Centro do corpo, para câmera e efeitos
 func centro() -> Vector3:
 	return pos_visual + Vector3.UP * (0.35 if _mole.ativo else 0.8)
+
+
+## Meio da cabeça, também quando está mole
+func ponto_cabeca() -> Vector3:
+	return esqueleto.global_transform * esqueleto.get_bone_global_pose(_g["idx"]["head"]).origin + Vector3.UP * 0.2
 
 
 ## Ponto mais alto da cabeça agora (para os testes)

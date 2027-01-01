@@ -1,0 +1,59 @@
+extends Node3D
+## Mola para um pivô independente na raiz de uma mecha. Eixos locais +Y para cima e +Z para a frente.
+## O nó pai acompanha a cabeça. Não use em nós que também recebem rotação de AnimationPlayer.
+@export_range(0.5, 8.0) var frequencia_hz := 2.25
+@export_range(0.1, 1.0) var amortecimento := 0.38
+@export_range(0.0, 1.5) var resposta := 0.88
+@export_range(0.0, 1.0) var resposta_vertical := 0.48
+@export_range(-1.0, 1.0) var abertura_vertical := 0.0
+@export_range(0.0, 75.0) var limite_graus := 40.0
+@export var distancia_teleporte := 1.6
+@export var automatico := true
+var ativo := true
+var _base := Quaternion.IDENTITY
+var _anterior := Vector3.ZERO
+var _vel := Vector3.ZERO
+var _ang := Vector3.ZERO
+var _giro := Vector3.ZERO
+
+func _ready() -> void:
+    _base = quaternion
+    reiniciar()
+
+func reiniciar() -> void:
+    _anterior = global_position
+    _vel = Vector3.ZERO
+    _ang = Vector3.ZERO
+    _giro = Vector3.ZERO
+    quaternion = _base
+
+func _process(delta: float) -> void:
+    if automatico:
+        atualizar(delta)
+
+func atualizar(delta: float) -> void:
+    var desloc := global_position - _anterior
+    if not ativo or delta > 0.12 or delta <= 0.00001 or desloc.length() > distancia_teleporte:
+        reiniciar()
+        return
+    _anterior = global_position
+    var v := desloc / delta
+    var eixo := (get_parent_node_3d().global_basis.orthonormalized() * Basis(_base)).transposed()
+    var dv := eixo * (v - _vel)
+    _vel = v
+    var local := eixo * v
+    var w := TAU * frequencia_hz
+    # Impulso devido à mudança de velocidade. As pontas ficam atrás da cabeça.
+    _giro += Vector3(-dv.z - dv.y * resposta_vertical, 0.0, dv.x + dv.y * abertura_vertical) * resposta
+    var maximo := deg_to_rad(limite_graus)
+    var alvo := (Vector3(-local.z - local.y * resposta_vertical, 0.0, local.x + local.y * abertura_vertical) * 0.060 * resposta).limit_length(maximo)
+    var passos := maxi(1, ceili(delta * maxf(120.0, 5.0 * w)))
+    var dt := delta / passos
+    for i in range(passos):
+        _giro += ((alvo - _ang) * w * w - 2.0 * amortecimento * w * _giro) * dt
+        _ang += _giro * dt
+        if _ang.length() > maximo:
+            _ang = _ang.limit_length(maximo)
+            var dir := _ang.normalized()
+            _giro -= dir * maxf(_giro.dot(dir), 0.0)
+    quaternion = _base * Quaternion.from_euler(_ang)

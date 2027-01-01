@@ -9,15 +9,28 @@ const ENTRADA := 15.5
 const PALCO := 0.6
 
 var telas: Array[ShaderMaterial] = []
-var _olhar := Vector2.ZERO
-var _pisca := 3.0
+var apresentador := Apresentador.new()
+var _aplauso: Array = [] # materiais do letreiro de aplausos
+var _t_aplauso := 0.0
 var _cam_pivo: Node3D
 var _cam_luz: SpotLight3D
 var _piscantes := [] # [luz, força, material, energia, ritmo]
 var _modelos := {}
 
 
+func _init() -> void:
+	apresentador.telas = telas
+	apresentador.mudou.connect(func(c): _t_aplauso = 1.8 if c == "ri" else _t_aplauso)
+
+
+func nascer(id: String, onde: Vector3, olhar: float) -> Jogador:
+	var j := super(id, onde, olhar)
+	apresentador.escutar(j)
+	return j
+
+
 func _ready() -> void:
+	add_child(apresentador)
 	super()
 	for par in [[jogadores[0], Vector3(-1.1, 0.05, 7.5)], [jogadores[1], Vector3(1.1, 0.05, 7.5)]]:
 		var j: Jogador = par[0]
@@ -147,7 +160,7 @@ func _cenario() -> void:
 func _casca() -> void:
 	var c := (ENTRADA + FUNDO) * 0.5
 	var p := ENTRADA - FUNDO
-	solido(Vector3(LARG * 2, 0.4, p), Vector3(0, -0.2, c), "concreto")
+	solido(Vector3(LARG * 2, 0.4, p), Vector3(0, -0.2, c), "piso")
 	for s in [-1, 1]:
 		solido(Vector3(0.4, 8, p), Vector3(s * (LARG + 0.2), 4, c), "tijolo")
 		solido(Vector3(0.14, 1.1, p), Vector3(s * (LARG - 0.07), 0.55, c), "metal_portao")
@@ -187,14 +200,15 @@ func _palco() -> void:
 		m.position = Vector3(x, 0.30, -8.07)
 		add_child(m)
 	# a câmera que vigia
-	peca("pedestal", Vector3(0, PALCO, -10.2), 0.4, Vector3(0.7, 1.9, 0.7))
+	peca("pedestal", Vector3(-3.3, PALCO, -10.0), 0.4, Vector3(0.7, 1.9, 0.7))
 	_cam_pivo = Node3D.new()
-	_cam_pivo.position = Vector3(0, PALCO + 1.58, -10.2)
+	_cam_pivo.position = Vector3(-3.3, PALCO + 1.58, -10.0) # de lado, para não tapar a pupila do apresentador
 	add_child(_cam_pivo)
 	var c := peca("camera", Vector3.ZERO, 0.0, "")
 	c.reparent(_cam_pivo, false)
 	_cam_luz = luz_spot(Vector3.ZERO, Vector3(0, -2, 10), Color(1.0, 0.13, 0.07), 6.0, 13, 15, false, 0.9)
 	_cam_luz.reparent(_cam_pivo, false)
+	_cam_luz.light_specular = 0.12 # o piso brilha: sem isto vira uma mancha vermelha
 	_cam_luz.position = Vector3(0, 0, 0.75)
 	_cam_luz.rotation = Vector3(0, PI, 0)
 	peca("no_ar", Vector3(0, 5.35, -0.9), 0.0, "", Vector3.ZERO, 1.15)
@@ -218,11 +232,13 @@ func _paredao() -> void:
 			var e: Array = op[rng.randi() % 4]
 			if x + float(e[1]) > 5.05:
 				e = op[3]
+			elif e[0] == "tv_pequena" and absf(x + 0.3) < 2.2:
+				e = op[1] # telas grandes no meio: é onde fica a pupila
 			var esc := 0.86 / float(e[2]) if e[0] != "tv_pequena" else 1.0
 			var l: float = float(e[1]) * esc
-			_tv(sh, rng, e[0], Vector3(x + l * 0.5, y, -15.2 + rng.randf_range(-0.05, 0.05)), rng.randf_range(-0.06, 0.06), esc, 1 if rng.randf() < 0.10 else 0)
+			_tv(sh, rng, e[0], Vector3(x + l * 0.5, y, -15.2 + rng.randf_range(-0.05, 0.05)), rng.randf_range(-0.06, 0.06), esc, 1 if rng.randf() < 0.12 and absf(x) > 2.8 else 0)
 			if e[0] == "tv_pequena":
-				_tv(sh, rng, e[0], Vector3(x + l * 0.5, y + 0.43, -15.2), rng.randf_range(-0.12, 0.12), esc, 0 if rng.randf() < 0.7 else 2)
+				_tv(sh, rng, e[0], Vector3(x + l * 0.5, y + 0.43, -15.2), rng.randf_range(-0.12, 0.12), esc, 0 if rng.randf() < 0.85 else 2)
 			x += l + 0.03
 		y += 0.93
 	solido(Vector3(15, 5.6, 1.6), Vector3(0, 3.2, -15.6), "metal_preto", Vector3.ZERO, true)
@@ -240,7 +256,7 @@ func _paredao() -> void:
 		xl += 1.10
 	for x in [-3.2, 0.0, 3.2]:
 		luz_ponto(Vector3(x, y + 0.5, -14.2), Color(1.0, 0.70, 0.34), 1.5, 4.5)
-	luz_ponto(Vector3(0, 3.0, -13.0), Color(1.0, 0.25, 0.14), 1.3, 6.5)
+	apresentador.luz = luz_ponto(Vector3(0, 3.0, -12.6), Color(1.0, 0.25, 0.14), 1.3, 8.5)
 	# TVs soltas pelo estúdio
 	_tv(sh, rng, "tv_media", Vector3(-6.6, PALCO, -10.4), 0.55, 1.0, 1)
 	_tv(sh, rng, "tv_grande", Vector3(6.5, PALCO, -11.2), -0.5, 1.0, 2)
@@ -321,6 +337,9 @@ func _bastidor() -> void:
 		var p: Vector3 = (t[0] as Vector3) + Vector3(0, 2.86, 0)
 		_canhao(p, alvo, false)
 	_parede_do_tempo()
+	_marcas()
+	_sobras_da_festa()
+	_letreiro_aplausos()
 	peca("rolo", Vector3(3.6, 0, 7.4), 0.4, "")
 	peca("rolo", Vector3(-4.9, 0, -6.6), 2.0, "")
 	peca("rolo", Vector3(-7.0, 0, 8.5), 4.0, "")
@@ -328,6 +347,81 @@ func _bastidor() -> void:
 	# um canhão que despencou e ainda solta faísca
 	var q := peca("refletor", Vector3(4.6, 0.30, -5.3), 0.9, "", Vector3(1.2, 0, 0.5), 1.15)
 	_faiscas(q.position + Vector3(0, 0.1, 0))
+
+
+## Pintura gasta no piso: o selo marca o meio da disputa, as setas apontam o palco
+func _marcas() -> void:
+	for m in [["selo", Vector3(0, 0, 2.2), 4.6, 0.0], ["seta", Vector3(0, 0, -3.4), 1.25, 0.0], ["risco", Vector3(1.6, 0, 3.8), 5.0, 0.6], ["risco", Vector3(-3.0, 0, 5.4), 5.0, 2.2], ["risco", Vector3(-0.6, 0, -1.2), 4.5, 4.0], ["risco", Vector3(5.6, 0, -2.4), 4.5, 1.4], ["risco", Vector3(-0.4, 0, 10.4), 5.0, 3.0]]:
+		var d := Decal.new()
+		d.texture_albedo = Textura.ler(Materiais.PASTA + "marca_%s.png" % m[0])
+		d.size = Vector3(m[2], 0.30, m[2])
+		d.position = (m[1] as Vector3) + Vector3(0, 0.02, 0)
+		d.rotation.y = m[3]
+		d.upper_fade = 0.0
+		d.lower_fade = 0.0
+		d.cull_mask = 1 # não pinta os bonecos
+		d.normal_fade = 0.6
+		d.modulate = Color(0.74, 0.74, 0.74) if m[0] == "selo" else Color(0.8, 0.8, 0.8)
+		add_child(d)
+
+
+## O programa acabou e ninguém varreu: confete velho nos cantos
+func _sobras_da_festa() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var q := QuadMesh.new()
+	q.size = Vector2(0.055, 0.035)
+	q.orientation = PlaneMesh.FACE_Y
+	mm.mesh = q
+	mm.instance_count = 520
+	for i in mm.instance_count:
+		var x := rng.randfn(0.0, 1.0) * 3.2
+		var z := rng.randf_range(-7.6, 13.5)
+		if i % 2 == 0: # junta perto das paredes
+			x = (LARG - absf(rng.randfn(0.0, 0.9)) - 0.25) * (1.0 if rng.randf() < 0.5 else -1.0)
+		var b := Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.25, 0.25)))
+		mm.set_instance_transform(i, Transform3D(b, Vector3(clampf(x, -LARG + 0.3, LARG - 0.3), 0.012, z)))
+		mm.set_instance_color(i, (Efeitos.CORES[rng.randi() % 5] as Color).darkened(rng.randf_range(0.35, 0.6)))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.7
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.visibility_range_end = 16.0
+	add_child(n)
+
+
+## Letreiro em cima da arquibancada: acende quando o apresentador ri de um tombo
+func _letreiro_aplausos() -> void:
+	var base := Node3D.new()
+	base.position = Vector3(LARG - 0.20, 3.35, 7.5)
+	base.rotation.y = -PI * 0.5
+	add_child(base)
+	var cx := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(3.3, 0.72, 0.16)
+	cx.mesh = b
+	cx.material_override = Materiais.pegar("plastico_preto")
+	base.add_child(cx)
+	var tx := Label3D.new()
+	var fv := FontVariation.new()
+	fv.base_font = load("res://assets/fonts/Montserrat.ttf")
+	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 900}
+	tx.font = fv
+	tx.text = "APLAUSOS"
+	tx.font_size = 96
+	tx.outline_size = 0
+	tx.pixel_size = 0.0049
+	tx.double_sided = false
+	tx.position.z = 0.09
+	base.add_child(tx)
+	_aplauso = [tx, luz_ponto(Vector3(LARG - 1.3, 3.1, 7.5), Color(1.0, 0.78, 0.45), 0.0, 5.0)]
 
 
 ## Cenário da previsão do tempo, com sol e nuvem de madeira pendurados
@@ -398,8 +492,8 @@ func luz_spot(pos: Vector3, alvo: Vector3, cor: Color, e: float, alcance: float,
 	l.light_size = 0.08 if sombra else 0.0
 	l.shadow_enabled = sombra
 	l.shadow_blur = 1.6
-	l.shadow_bias = 0.04
-	l.shadow_normal_bias = 1.0
+	l.shadow_bias = 0.025
+	l.shadow_normal_bias = 0.35
 	l.set_meta("sombra", sombra)
 	return l
 
@@ -532,14 +626,12 @@ func _luz() -> void:
 func _process(delta: float) -> void:
 	var j := jogadores[no_comando]
 	var alvo := j.global_position
-	_olhar = _olhar.lerp(Vector2(clampf(alvo.x / 7.0, -1, 1), clampf((3.0 - (alvo.z + 8.0) * 0.25) * -0.3, -1.0, 0.6)), 1.0 - exp(-4.0 * delta))
-	_pisca -= delta
-	if _pisca < -0.22:
-		_pisca = randf_range(2.5, 7.0)
-	var ab := 1.0 if _pisca > 0.0 else absf(_pisca + 0.11) / 0.11
-	for m in telas:
-		m.set_shader_parameter("olhar", _olhar)
-		m.set_shader_parameter("abertura", maxf(ab, 0.02))
+	apresentador.atualizar(delta, alvo)
+	if not _aplauso.is_empty():
+		_t_aplauso -= delta
+		var ac := 1.0 if _t_aplauso > 0.0 and fmod(_t_aplauso, 0.60) > 0.18 else 0.0
+		(_aplauso[0] as Label3D).modulate = Color(5.0, 3.6, 1.7) if ac > 0.0 else Color(0.20, 0.15, 0.09)
+		(_aplauso[1] as OmniLight3D).light_energy = ac * 2.2
 	# a câmera segue quem está jogando
 	var d := alvo + Vector3.UP - _cam_pivo.global_position
 	_cam_pivo.rotation.y = lerp_angle(_cam_pivo.rotation.y, atan2(d.x, d.z), 1.0 - exp(-2.5 * delta))

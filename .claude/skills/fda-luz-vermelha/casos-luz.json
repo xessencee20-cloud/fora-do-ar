@@ -1,0 +1,102 @@
+[
+  {
+    "id": "LV-01",
+    "cenario": "Comando de empurrão no último tick de VAI, alvo deriva em PARA sem input",
+    "esperado": "Nenhuma infração da vítima. O contato aceito não se repete."
+  },
+  {
+    "id": "LV-02",
+    "cenario": "Empurrão no primeiro tick de ATENÇÃO",
+    "esperado": "Golpe bloqueado e não enfileirado."
+  },
+  {
+    "id": "LV-03",
+    "cenario": "Soltar a direção no aviso e ainda escorregar no vermelho",
+    "esperado": "Sem punição."
+  },
+  {
+    "id": "LV-04",
+    "cenario": "Manter direção voluntária acima do limiar em PARA",
+    "esperado": "Uma infração na fase."
+  },
+  {
+    "id": "LV-05",
+    "cenario": "Oscilação do controle dentro da zona morta",
+    "esperado": "Sem infração."
+  },
+  {
+    "id": "LV-06",
+    "cenario": "Pulo ou jato iniciado em VAI e pouso passivo em PARA",
+    "esperado": "Sem infração."
+  },
+  {
+    "id": "LV-07",
+    "cenario": "Pedir pulo ou jato durante PARA",
+    "esperado": "Mesma regra de infração para ambos."
+  },
+  {
+    "id": "LV-08",
+    "cenario": "Cabelo, olho, respiração, rodas ou pano se mexendo em PARA",
+    "esperado": "Sem infração."
+  },
+  {
+    "id": "LV-09",
+    "cenario": "Tentar agarrar na prova e depois no modo livre",
+    "esperado": "Respeitar restrição local da prova sem desabilitar o modo livre."
+  },
+  {
+    "id": "LV-10",
+    "cenario": "Alvo lançado além da linha em PARA",
+    "esperado": "Nenhuma chegada até confirmação em fase válida."
+  },
+  {
+    "id": "LV-11",
+    "cenario": "Dois completam no mesmo tick",
+    "esperado": "Mesmo lugar e um registro por pessoa."
+  },
+  {
+    "id": "LV-12",
+    "cenario": "Voltar a cruzar a linha após completar",
+    "esperado": "Sem chegada ou pontos em duplicidade."
+  },
+  {
+    "id": "LV-13",
+    "cenario": "Retornar a ponto ocupado após infração",
+    "esperado": "Resolver em ponto seguro, sem sobreposição ou avanço indevido."
+  },
+  {
+    "id": "LV-14",
+    "cenario": "Aviso começa durante piada do apresentador",
+    "esperado": "A piada cede imediatamente ao aviso."
+  },
+  {
+    "id": "LV-15",
+    "cenario": "Sem som e sem distinção entre vermelho e verde",
+    "esperado": "Entender a fase por ícone, texto e pose."
+  },
+  {
+    "id": "LV-16",
+    "cenario": "Alternar F1, F2 e F3 durante o aviso",
+    "esperado": "Preservar sinal e duração."
+  },
+  {
+    "id": "LV-17",
+    "cenario": "Cronômetro acaba sem ninguém completar",
+    "esperado": "Resultado explícito e possibilidade de reinício."
+  },
+  {
+    "id": "LV-18",
+    "cenario": "Reiniciar duas vezes e voltar ao modo livre",
+    "esperado": "Sem estado, conexão ou bloqueio residual."
+  },
+  {
+    "id": "LV-19",
+    "cenario": "Teste de 2 participantes e depois 7, incluindo Essency",
+    "esperado": "Rotas válidas, largada livre, mesma oportunidade de conclusão."
+  },
+  {
+    "id": "LV-20",
+    "cenario": "Empurrões simultâneos antes do aviso",
+    "esperado": "Resolver com a regra de física do projeto sem infração por movimento involuntário."
+  }
+]

@@ -66,11 +66,12 @@ func _draw() -> void:
 	if jogador.estado == Jogador.Estado.CARREGADO:
 		_aviso("APERTE PULAR PARA SE SOLTAR", VERMELHO, clampf(jogador.luta, 0.0, 1.0))
 	if ajuda:
-		var l := [["WASD", "andar"], ["SHIFT", "correr"], ["ESPAÇO", "pular"], ["CTRL", "agachar (segura o tranco)"], ["CLIQUE ESQ.", "empurrar / arremessar"], ["CLIQUE DIR.", "agarrar / soltar"], ["TAB", "trocar Buiu e Essency"], ["R", "robô: " + modo_robo.to_lower()], ["F1 F2 F3", "gráficos: " + Qualidade.NOMES[Qualidade.atual].to_lower()], ["H", "esconder isto"]]
+		var l := [["WASD", "andar"], ["SHIFT", "correr"], ["ESPAÇO", "pular"], ["CTRL", "agachar (segura o tranco)"], ["CLIQUE ESQ.", "empurrar / arremessar"], ["CLIQUE DIR.", "agarrar / soltar"], ["TAB", "trocar Buiu e Essency"], ["R", "robô: " + modo_robo.to_lower()], ["F1 F2 F3", "gráficos: " + Qualidade.NOMES[Qualidade.atual].to_lower()], ["V", "acabamento: " + ("novo" if Visual.novo else "antigo")], ["H", "esconder isto"]]
 		draw_rect(Rect2(36, 32, 372, 30 + l.size() * 29), FUNDO)
 		for i in l.size():
 			_texto(_forte, l[i][0], Vector2(54, 68 + i * 29), 16, AMARELO)
 			_texto(_media, l[i][1], Vector2(180, 68 + i * 29), 16, TINTA)
+	draw_rect(Rect2(w - 274, 32, 238, 30), FUNDO)
 	_texto(_media, "ESTÚDIO 7   %s   %d QPS" % [ProjectSettings.get_setting("application/config/version"), Engine.get_frames_per_second()], Vector2(w - 262, 52), 15, Color(TINTA, 0.75))
 
 

@@ -4,7 +4,9 @@ render_mode specular_schlick_ggx;
 uniform int modo = 0; // 0 olho, 1 chuvisco, 2 barras, 3 desligada
 uniform vec2 centro = vec2(0.0, 3.0); // centro do olho no mundo (x, y)
 uniform vec2 olhar = vec2(0.0); // para onde a pupila vai, -1 a 1
-uniform float abertura = 1.0;
+uniform vec4 palpebras = vec4(1.0, 1.0, 0.0, 0.0); // cima, baixo, inclinação (brava), riso
+uniform float pupila = 1.0;
+uniform vec3 onda = vec3(0.0, 0.0, 9.0); // onde começou e há quanto tempo: anel de chuvisco que corre pelas TVs
 uniform vec3 cor : source_color = vec3(1.0, 0.16, 0.08);
 uniform float semente = 0.0;
 uniform float forca = 1.9;
@@ -21,18 +23,21 @@ float ruido(vec2 p) {
 
 vec3 olho(vec2 p) {
 	// formas grandes e simples, para o rosto ser lido mesmo picado entre as telas
-	float lim = 1.95 * abertura * (1.0 - pow(abs(p.x) / 4.3, 2.0));
-	float dentro = smoothstep(0.0, 0.12, lim - abs(p.y));
-	float borda = smoothstep(0.30, 0.0, abs(lim - abs(p.y))) * step(abs(p.x), 4.4);
+	p.y -= palpebras.w * 1.2;
+	float arco = 1.0 - pow(abs(p.x) / 4.3, 2.0);
+	float cima = 1.95 * arco * palpebras.x - palpebras.z * 0.85 * (1.0 - abs(p.x) / 4.3) * step(0.0, arco); // brava: o meio desce
+	float baixo = -1.95 * arco * palpebras.y + (1.0 - palpebras.y) * 0.9 * arco;
+	float dentro = smoothstep(0.0, 0.12, cima - p.y) * smoothstep(0.0, 0.12, p.y - baixo);
+	float borda = (smoothstep(0.30, 0.0, abs(cima - p.y)) + smoothstep(0.24, 0.0, abs(p.y - baixo)) * 0.8) * step(abs(p.x), 4.4);
 	vec2 q = p - vec2(olhar.x * 1.7, olhar.y * 0.5);
 	float r = length(q), a = atan(q.y, q.x);
 	float fibra = ruido(vec2(a * 12.0, r * 2.0 - TIME * 0.4));
-	vec3 c = vec3(0.50, 0.40, 0.36) * (1.0 - 0.45 * smoothstep(1.2, 3.8, abs(p.x)));
-	c = mix(c, cor * (0.75 + fibra * 0.75), smoothstep(1.62, 1.54, r));
-	c = mix(c, vec3(1.0, 0.62, 0.18) * 1.1, smoothstep(0.34, 0.0, abs(r - 0.95)) * (0.5 + fibra * 0.5));
-	c = mix(c, vec3(0.0), smoothstep(0.80, 0.74, r));
-	c += vec3(1.3, 1.2, 1.1) * smoothstep(0.26, 0.18, length(q - vec2(-0.42, 0.46)));
-	return mix(vec3(0.012, 0.004, 0.008), c, dentro) + cor * borda * 0.9;
+	vec3 c = vec3(0.15, 0.155, 0.20) * (1.0 - 0.55 * smoothstep(1.4, 3.8, abs(p.x))); // branco apagado: quem brilha é a íris
+	c = mix(c, cor * (0.95 + fibra * 0.75), smoothstep(1.95, 1.87, r));
+	c = mix(c, vec3(1.0, 0.62, 0.18) * 1.1, smoothstep(0.34, 0.0, abs(r - 1.22 * pupila)) * (0.5 + fibra * 0.5));
+	c = mix(c, vec3(0.0), smoothstep(1.04 * pupila, 1.04 * pupila - 0.06, r));
+	c += vec3(1.3, 1.2, 1.1) * smoothstep(0.34, 0.25, length(q - vec2(-0.52, 0.58)));
+	return mix(vec3(0.012, 0.004, 0.008), c, dentro) + cor * borda * 1.1;
 }
 
 void fragment() {
@@ -46,6 +51,8 @@ void fragment() {
 	if (modo == 0) {
 		float ab = 0.018;
 		c = vec3(olho(px - centro + vec2(ab, 0)).r, olho(px - centro).g, olho(px - centro - vec2(ab, 0)).b);
+		float an = smoothstep(0.55, 0.0, abs(length(px - centro - onda.xy) - onda.z * 11.0)) * smoothstep(0.75, 0.2, onda.z);
+		c = mix(c, vec3(chuva * 0.9 + 0.35) * vec3(1.0, 0.9, 0.8), an * 0.8);
 		c = mix(c, vec3(chuva) * 0.6, 0.035 + 0.25 * step(0.97, h(vec2(floor(t * 2.0), semente + 3.0))));
 	} else if (modo == 1) {
 		float faixa = smoothstep(0.25, 0.0, abs(fract(p.y * 0.55 - t * 0.35) - 0.5));

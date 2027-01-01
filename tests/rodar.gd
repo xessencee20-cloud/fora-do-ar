@@ -12,7 +12,7 @@ var cb := Comando.new()
 
 
 func _ready() -> void:
-	for t in ["t_comando", "t_movimento", "t_rampa", "t_tunel", "t_empurrao", "t_parede", "t_agarrar", "t_escapar", "t_objeto", "t_cair", "t_mole", "t_camera", "t_elenco", "t_robos", "t_estudio"]:
+	for t in ["t_comando", "t_movimento", "t_rampa", "t_tunel", "t_empurrao", "t_parede", "t_agarrar", "t_escapar", "t_objeto", "t_cair", "t_mole", "t_camera", "t_elenco", "t_robos", "t_pares", "t_acabamento", "t_molas", "t_cabelo", "t_apresentador", "t_estudio"]:
 		if await call(t) != true:
 			falhou += 1
 			print("FALHOU ", t, ": não chegou ao fim")
@@ -41,11 +41,20 @@ func nova(id_a := "buiu", id_b := "essency") -> void:
 	arena.sozinho = false
 	add_child(arena)
 	await get_tree().process_frame
+	a = null
+	b = null
 	for j in arena.jogadores:
 		if j.id_personagem == id_a:
 			a = j
 		if j.id_personagem == id_b:
 			b = j
+	if a == null or not is_instance_valid(a) or a.get_parent() != arena:
+		a = arena.nascer(id_a, Vector3.ZERO, 0.0)
+	if b == null or not is_instance_valid(b) or b.get_parent() != arena:
+		b = arena.nascer(id_b, Vector3.ZERO, 0.0)
+	for j in arena.jogadores:
+		if j != a and j != b:
+			j.renascer(Vector3(11, 0.05, -11), 0.0) # fora do caminho
 	ca = Comando.new()
 	cb = Comando.new()
 	a.fonte = func(_j): return ca
@@ -399,6 +408,168 @@ func t_robos() -> bool:
 	print("   ", conta)
 	certo(ruim == 0, "nenhum estado impossível")
 	certo(int(conta.get("empurrao_acerta", 0)) > 5 and int(conta.get("levanta", 0)) > 1, "a briga acontece")
+	return true
+
+
+## Os 42 pares: cada um empurra cada um. Mesmo alcance, mesma força, mesma volta ao jogo.
+func t_pares() -> bool:
+	print("os 42 pares")
+	var ids := Elenco.LISTA.map(func(p): return p["id"])
+	var ref := []
+	var diferentes := 0
+	var n := 0
+	for x in ids:
+		for y in ids:
+			if x == y:
+				continue
+			var r: Array = await _empurra_par(x, y)
+			n += 1
+			if ref.is_empty():
+				ref = r
+			for i in r.size():
+				# 1 passo de folga no tempo: quem entrou antes na cena é calculado antes, seja quem for
+				if absf(float(r[i]) - float(ref[i])) > (1.01 if i == 1 else 0.001):
+					diferentes += 1
+					print("   diferente: ", x, " em ", y, " ", r, " esperado ", ref)
+					break
+	certo(n == 42 and diferentes == 0, "42 pares iguais: joga a %.2f m, volta a mandar em %d passos" % [ref[0], ref[1]])
+	return true
+
+
+func _empurra_par(x: String, y: String) -> Array:
+	await nova(x, y)
+	por(a, Vector3(0, 0.02, 0), 0.0)
+	por(b, Vector3(0, 0.02, 1.15), PI)
+	await passos(8)
+	var z0 := b.global_position
+	ca.botoes = Comando.EMPURRAR
+	await passos(1)
+	ca.botoes = 0
+	var volta := 0
+	var levou := false
+	for i in 150:
+		await get_tree().physics_frame
+		if b.estado != Jogador.Estado.LIVRE:
+			levou = true
+		elif levou and volta == 0:
+			volta = i
+	return [b.global_position.distance_to(z0), volta, a.global_position.length()]
+
+
+## Mesma partida com o acabamento ligado e desligado: posição e estado iguais em todos os passos
+func t_acabamento() -> bool:
+	print("acabamento não muda a partida")
+	var trilhas := []
+	for novo in [true, false]:
+		Visual.novo = novo
+		seed(11)
+		await nova("buiu", "essency")
+		por(a, Vector3(0, 0.02, 5), PI)
+		por(b, Vector3(0.2, 0.02, 0), 0.0)
+		a.t_protecao = 0.0
+		b.t_protecao = 0.0
+		var tr := PackedVector3Array()
+		for i in 420:
+			ca.mover = Vector2(0, -1) if i < 80 or i > 300 else Vector2(0.3, 0.6) if i > 200 else Vector2.ZERO
+			ca.botoes = Comando.CORRER | (Comando.EMPURRAR if i == 52 or i == 330 else 0) | (Comando.PULAR if i > 210 and i < 220 else 0) | (Comando.AGARRAR if i == 260 else 0)
+			cb.mover = Vector2(0.4, 0.2) if i > 150 else Vector2.ZERO
+			cb.botoes = Comando.PULAR if i > 240 and i < 250 else 0
+			await get_tree().physics_frame
+			tr.append(a.global_position)
+			tr.append(b.global_position)
+			tr.append(Vector3(a.estado, b.estado, b.velocity.length()))
+		trilhas.append(tr)
+	Visual.novo = true
+	ca.mover = Vector2.ZERO
+	cb.mover = Vector2.ZERO
+	cb.botoes = 0
+	var pior := 0.0
+	for i in trilhas[0].size():
+		pior = maxf(pior, (trilhas[0][i] as Vector3).distance_to(trilhas[1][i]))
+	certo(pior < 0.0001, "7 s de partida iguais com e sem acabamento (maior diferença %.5f)" % pior)
+	return true
+
+
+## A mola dá o mesmo balanço em 30, 60 e 120 quadros por segundo e assenta sozinha
+func t_molas() -> bool:
+	print("molas")
+	var fim := []
+	for qps in [30, 60, 120]:
+		var m := Mola.new(3.0, 0.25)
+		m.bater(4.0)
+		for i in int(qps * 0.4):
+			m.passo(0.0, 1.0 / qps)
+		fim.append(m.x)
+	certo(absf(fim[0] - fim[2]) < 0.0005 and absf(fim[1] - fim[2]) < 0.0005, "mesmo valor em 30, 60 e 120 quadros")
+	var c := {}
+	for qps in [30, 60, 120]:
+		var h := Cabelo.criar("nynxy", Rosto.criar("nynxy").mat)
+		var maior := 0.0
+		for i in int(qps * 1.2): # corre 0,6 s e freia
+			var t: float = float(i) / qps
+			var x: float = minf(t, 0.6) * 5.8
+			h.atualizar(1.0 / qps, Transform3D(Basis(), Vector3(0, 0, x)), Transform3D())
+			maior = maxf(maior, h.deslocamento[6].length())
+		c[qps] = [maior, h.deslocamento[6].length()]
+		h.free()
+	certo(absf(c[30][0] - c[120][0]) < 0.06 and absf(c[60][0] - c[120][0]) < 0.03, "cabelo: amplitude parecida nas três taxas (%.3f, %.3f, %.3f m)" % [c[30][0], c[60][0], c[120][0]])
+	return true
+
+
+func t_cabelo() -> bool:
+	print("cabelo dos 7")
+	for p in Elenco.LISTA:
+		var h := Cabelo.criar(p["id"], Rosto.criar(p["id"]).mat)
+		if h == null:
+			certo(false, p["id"] + " sem cabelo")
+			continue
+		var r := RandomNumberGenerator.new()
+		r.seed = 5
+		var pos := Vector3.ZERO
+		var maior := 0.0
+		var ruim := false
+		for i in 900: # sacode de todo jeito, inclusive de ponta-cabeça
+			pos += Vector3(r.randf_range(-0.12, 0.12), r.randf_range(-0.12, 0.12), r.randf_range(-0.12, 0.12))
+			h.atualizar(1.0 / 60.0, Transform3D(Basis.from_euler(Vector3(r.randf() * 3.0, r.randf() * 3.0, 0)), pos), Transform3D())
+			for o in h.deslocamento:
+				ruim = ruim or not o.is_finite()
+				maior = maxf(maior, o.length())
+		var preso: bool = maior <= float(h.p["limite"]) + 0.34 and not ruim
+		for i in 300:
+			h.atualizar(1.0 / 60.0, Transform3D(Basis(), pos), Transform3D())
+		var parado := 0.0
+		for o in h.deslocamento:
+			parado = maxf(parado, o.length())
+		h.atualizar(1.0 / 60.0, Transform3D(Basis(), pos + Vector3(20, 0, 0)), Transform3D()) # teletransporte
+		var salto := 0.0
+		for o in h.deslocamento:
+			salto = maxf(salto, o.length())
+		certo(preso and parado < 0.002 and salto < 0.002, "%s: não foge (%.2f m), descansa e não estica no teletransporte" % [p["nome"], maior])
+		h.free()
+	return true
+
+
+## O apresentador reage, volta a vigiar, e o aviso da prova corta qualquer reação
+func t_apresentador() -> bool:
+	print("apresentador")
+	var ap := Apresentador.new()
+	ap.atualizar(0.1, Vector3.ZERO)
+	certo(ap.cara == "vigia", "vigia")
+	ap.reagir("ri", Vector3.ZERO, 1.0)
+	ap.reagir("espia", Vector3.ZERO, 1.0)
+	certo(ap.cara == "ri", "reação fraca não corta a forte")
+	ap.avisar("atencao")
+	certo(ap.cara == "atencao", "aviso corta a risada na hora")
+	ap.reagir("susto", Vector3.ZERO, 1.0)
+	ap.atualizar(0.1, Vector3.ZERO)
+	certo(ap.cara == "atencao", "nada passa por cima do aviso")
+	ap.avisar("")
+	ap.atualizar(0.1, Vector3.ZERO)
+	certo(ap.cara == "vigia", "volta a vigiar")
+	for i in 400:
+		ap.atualizar(0.1, Vector3.ZERO)
+	certo(ap.cara == "dorme", "dorme quando nada acontece")
+	ap.free()
 	return true
 
 
