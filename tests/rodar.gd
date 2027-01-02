@@ -621,12 +621,12 @@ func t_estudio() -> bool:
 	return true
 
 
-# --- Luz Vermelha: os 20 casos de .claude/skills/fda-luz-vermelha/casos-luz.json ---
+# --- Luz Vermelha: uma travessia só, mexeu está fora ---
 
 var rl: RegraLuz
 var pegos := []
 var chegadas := []
-var voltas := []
+var saidas := []
 
 
 func luz_nova() -> void:
@@ -634,10 +634,10 @@ func luz_nova() -> void:
 	rl = RegraLuz.new()
 	pegos = []
 	chegadas = []
-	voltas = []
-	rl.flagrado.connect(func(j, m, _d): pegos.append([j, m]))
+	saidas = []
+	rl.flagrado.connect(func(j, m): pegos.append([j, m]))
 	rl.chegou.connect(func(j, l): chegadas.append([j, l]))
-	rl.passou.connect(func(j, p): voltas.append([j, p]))
+	rl.saiu.connect(func(j, _d): saidas.append(j))
 	a.fonte = func(_j): return rl.filtrar(a, ca)
 	b.fonte = func(_j): return rl.filtrar(b, cb)
 	por(a, Vector3(0, 0.02, 11), PI)
@@ -658,7 +658,7 @@ func fase(f: RegraLuz.Fase, dura := 2.0) -> void:
 func t_luz_regras() -> bool:
 	print("Luz Vermelha: regras")
 	var F := RegraLuz.Fase
-	# 01 empurrão no fim do VAI, a vítima escorrega no vermelho
+	# empurrão no fim do VAI, a vítima escorrega no vermelho
 	await luz_nova()
 	por(a, Vector3(0, 0.02, 4), PI)
 	por(b, Vector3(0, 0.02, 2.9), PI)
@@ -672,8 +672,8 @@ func t_luz_regras() -> bool:
 	var antes := b.global_position.z
 	fase(F.PARA)
 	await luz(100)
-	certo(b.global_position.z < antes - 1.0 and pegos.is_empty(), "01 vítima jogada no vermelho não é punida")
-	# 02 empurrão no aviso não sai nem fica guardado
+	certo(b.global_position.z < antes - 1.0 and pegos.is_empty(), "01 vítima jogada no vermelho continua na prova")
+	# empurrão na virada não sai nem fica guardado
 	await luz_nova()
 	fase(F.ATENCAO, 0.5)
 	ca.botoes = Comando.EMPURRAR
@@ -686,8 +686,8 @@ func t_luz_regras() -> bool:
 	await luz(2)
 	ca.botoes = Comando.EMPURRAR
 	await luz(2)
-	certo(not saiu and a.t_empurrao >= 0.0, "02 empurrão no aviso é barrado, não fica na fila, e volta ao soltar e apertar")
-	# 03 soltou no aviso e ainda escorrega
+	certo(not saiu and a.t_empurrao >= 0.0, "02 empurrão na virada é barrado, não fica na fila, e volta ao soltar e apertar")
+	# soltou na virada e ainda escorrega
 	await luz_nova()
 	fase(F.VAI)
 	ca.mover = Vector2(0, -1)
@@ -696,14 +696,24 @@ func t_luz_regras() -> bool:
 	ca.mover = Vector2.ZERO
 	fase(F.PARA)
 	await luz(60)
-	certo(pegos.is_empty(), "03 escorregar sem comando não pune")
-	# 04 segurou a direção: uma infração só
-	await luz_nova()
-	fase(F.PARA)
-	ca.mover = Vector2(0, -1)
-	await luz(100)
-	certo(pegos.size() == 1 and pegos[0][1] == "andou", "04 andar no vermelho: uma infração por fase")
-	# 05 ruído do controle
+	certo(pegos.is_empty(), "03 escorregar sem comando não elimina")
+	# andou: um chinelo só, tombo, castigo, e não volta mais; o outro segue
+	for quem in [0, 1]:
+		await luz_nova()
+		var eu := a if quem == 0 else b
+		var c := ca if quem == 0 else cb
+		fase(F.PARA, 5.0)
+		c.mover = Vector2(0, -1)
+		await luz(20)
+		var parou: float = rl.fichas[eu]["parou"]
+		await luz(20)
+		var mole := eu.estado == Jogador.Estado.MOLE
+		await luz(90)
+		var no_castigo := eu.global_position.x > 18.0
+		fase(F.VAI, 9.0)
+		await luz(60)
+		certo(pegos.size() == 1 and pegos[0][1] == "andou" and mole and no_castigo and saidas == [eu] and eu.velocity.length() < 0.1 and is_equal_approx(rl.progresso(eu), parou / RegraLuz.PISTA) and rl.vivos().size() == 1, "04 %s andou no vermelho: um chinelo, tombo, castigo e acabou" % eu.id_personagem)
+	# ruído do controle
 	await luz_nova()
 	fase(F.PARA)
 	for i in 60:
@@ -713,8 +723,8 @@ func t_luz_regras() -> bool:
 	await luz(2)
 	ca.mover = Vector2.ZERO
 	await luz(20)
-	certo(pegos.is_empty(), "05 tremida do controle não pune")
-	# 06 pulou no VAI, pousou no PARA; segurar o botão desde antes também não conta
+	certo(pegos.is_empty(), "05 tremida do controle não elimina")
+	# pulou no VAI, pousou no PARA; segurar o botão desde antes também não conta
 	for quem in [0, 1]:
 		await luz_nova()
 		fase(F.VAI)
@@ -724,8 +734,8 @@ func t_luz_regras() -> bool:
 		await luz(6)
 		fase(F.PARA)
 		await luz(80)
-		certo(pegos.is_empty() and (a if quem == 0 else b).is_on_floor(), "06 pouso no vermelho não pune (%s)" % ("pulo" if quem == 0 else "jato"))
-	# 07 pedir pulo ou jato no vermelho: mesma regra
+		certo(pegos.is_empty() and (a if quem == 0 else b).is_on_floor(), "06 pouso no vermelho não elimina (%s)" % ("pulo" if quem == 0 else "jato"))
+	# pedir pulo ou jato no vermelho: mesma regra
 	var motivos := []
 	for quem in [0, 1]:
 		await luz_nova()
@@ -734,13 +744,13 @@ func t_luz_regras() -> bool:
 		(ca if quem == 0 else cb).botoes = Comando.PULAR
 		await luz(20)
 		motivos.append(pegos.map(func(p): return p[1]))
-	certo(motivos[0] == ["pulou"] and motivos[1] == ["pulou"], "07 pulo e jato no vermelho: mesma infração")
-	# 08 cabelo, olho, respiração e rodas mexem à vontade
+	certo(motivos[0] == ["pulou"] and motivos[1] == ["pulou"], "07 pulo e jato no vermelho: mesma regra")
+	# cabelo, olho, respiração e rodas mexem à vontade
 	await luz_nova()
 	fase(F.PARA, 5.0)
 	await luz(200)
-	certo(pegos.is_empty() and a.global_position.distance_to(Vector3(0, a.global_position.y, 11)) < 0.05, "08 parado com tudo balançando: sem infração")
-	# 09 agarrar não vale na prova e continua valendo fora dela
+	certo(pegos.is_empty() and a.global_position.distance_to(Vector3(0, a.global_position.y, 11)) < 0.05, "08 parado com tudo balançando: salvo")
+	# agarrar não vale na prova e continua valendo fora dela
 	await luz_nova()
 	por(a, Vector3(0, 0.02, 4), PI)
 	por(b, Vector3(0, 0.02, 3.1), PI)
@@ -754,68 +764,68 @@ func t_luz_regras() -> bool:
 	ca.botoes = Comando.AGARRAR
 	await passos(20)
 	certo(not pegou and a.carga == b, "09 agarrar barrado na prova e livre fora dela")
-	# 10 jogado além da linha no vermelho
+	# as contas de linha usam só a posição: sem chão lá longe, o boneco fica no ar por instantes
+	var la := RegraLuz.CHEGADA_Z - 0.5
 	await luz_nova()
-	rl.fichas[b]["perna"] = RegraLuz.PERNAS - 1
-	fase(F.PARA, 0.5)
-	por(b, Vector3(0, 0.02, RegraLuz.PALCO_Z - 0.8), 0.0)
-	await luz(20)
+	fase(F.PARA, 0.15)
+	por(b, Vector3(0, 0.02, la), 0.0)
+	await luz(6)
 	var cedo := chegadas.size()
-	await luz(30)
-	certo(cedo == 0 and chegadas.size() == 1, "10 chegada no vermelho só é confirmada quando volta a valer")
-	# 11 dois no mesmo passo
+	await luz(8)
+	certo(cedo == 0 and chegadas.size() == 1, "10 jogado além da linha no vermelho: só conta quando volta a valer")
 	await luz_nova()
-	rl.fichas[a]["perna"] = RegraLuz.PERNAS - 1
-	rl.fichas[b]["perna"] = RegraLuz.PERNAS - 1
-	por(a, Vector3(-1, 0.02, RegraLuz.PALCO_Z - 0.5), 0.0)
-	por(b, Vector3(1, 0.02, RegraLuz.PALCO_Z - 0.5), 0.0)
+	por(a, Vector3(-1, 0.02, la), 0.0)
+	por(b, Vector3(1, 0.02, la), 0.0)
 	fase(F.VAI)
 	await luz(3)
-	certo(chegadas.size() == 2 and chegadas[0][1] == 1 and chegadas[1][1] == 1, "11 empate divide o lugar, um registro cada")
-	# 12 passar de novo depois de chegar
+	certo(chegadas.size() == 2 and chegadas[0][1] == 1 and chegadas[1][1] == 1 and rl.lugar_salvo(1, 0) != rl.lugar_salvo(1, 1), "11 empate divide o lugar, um registro cada, sem ficar um dentro do outro")
 	await luz_nova()
-	rl.fichas[a]["perna"] = RegraLuz.PERNAS - 1
-	por(a, Vector3(0, 0.02, RegraLuz.PALCO_Z - 0.5), 0.0)
+	por(a, Vector3(0, 0.02, la), 0.0)
 	fase(F.VAI, 20.0)
-	await luz(5)
+	await luz(3)
 	por(a, Vector3(0, 0.02, 2), 0.0)
-	await luz(5)
-	por(a, Vector3(0, 0.02, RegraLuz.PALCO_Z - 0.5), 0.0)
-	await luz(5)
-	certo(chegadas.size() == 1, "12 sem chegada repetida")
-	# 13 os dois pegos voltam para o mesmo ponto sem ficar um dentro do outro, e nunca para a frente
+	await luz(3)
+	por(a, Vector3(0, 0.02, la), 0.0)
+	await luz(3)
+	fase(F.PARA, 3.0)
+	ca.mover = Vector2(0, -1)
+	await luz(30)
+	certo(chegadas.size() == 1 and pegos.is_empty(), "12 quem chegou não chega de novo e não pode mais ser eliminado")
+	# a cantiga avisa a virada: nove sílabas em ordem, a última pouco antes de virar; a virada dura sempre o mesmo
 	await luz_nova()
-	por(a, Vector3(0.1, 0.02, 1.0), PI)
-	por(b, Vector3(-0.1, 0.02, 0.2), PI)
-	rl.fichas[a]["melhor"] = 10.2
-	rl.fichas[b]["melhor"] = 11.0
+	var sil := []
+	var vais := []
+	var virada := []
+	rl.cantou.connect(func(i): sil.append([i, rl.t_fase, rl.dura]))
+	rl.fase_mudou.connect(func(f):
+		if f == F.VAI: vais.append(rl.dura)
+		if f == F.ATENCAO: virada.append(rl.dura))
+	await luz(60 * 50)
+	var bom := vais.size() >= 5
+	for i in sil.size():
+		bom = bom and sil[i][0] == i % 9 and (i % 9 != 8 or sil[i][1] > sil[i][2] * 0.80)
+	certo(bom and vais.max() - vais.min() > 0.8 and virada.all(func(x): return x == RegraLuz.AVISO), "13 cantiga: 9 sílabas em ordem, VAI de %.1f a %.1f s, virada sempre em %.2f s" % [vais.min(), vais.max(), RegraLuz.AVISO])
+	# recomeçar duas vezes não deixa resto
+	await luz_nova()
 	fase(F.PARA)
 	ca.mover = Vector2(0, -1)
-	cb.mover = Vector2(0, -1)
-	await luz(40)
-	var da := rl.andou(a)
-	var db := rl.andou(b)
-	certo(pegos.size() == 2 and a.global_position.distance_to(b.global_position) > 0.8 and da < 10.2 - 2.0 and db < 11.0 - 2.0, "13 voltam separados, %.1f e %.1f m para trás" % [10.2 - da, 11.0 - db])
-	# 14 e 18 aviso corta a piada; recomeçar duas vezes não deixa resto (16: qualidade no meio do aviso)
-	await luz_nova()
-	rl.fichas[a]["flagras"] = 3
+	await luz(15)
 	for i in 2:
 		rl.comecar([a, b] as Array[Jogador], 9)
-	certo(rl.t == 0.0 and rl.fase == F.PREPARO and rl.fichas.size() == 2 and rl.fichas[a]["flagras"] == 0 and rl.fichas[a]["lugar"] == 0, "18 recomeçar duas vezes zera tudo")
-	# 15 três fases com palavra e cor diferentes, e brilho diferente em tons de cinza
+	certo(rl.t == 0.0 and rl.fase == F.PREPARO and rl.fichas.size() == 2 and rl.vivos().size() == 2 and not rl.fichas[a]["bateu"], "14 recomeçar duas vezes zera tudo")
+	# fases com palavra, desenho e claridade diferentes
 	var P := PainelProva.FICHA
-	var cinzas := [P[F.VAI][1].get_luminance(), P[F.ATENCAO][1].get_luminance(), P[F.PARA][1].get_luminance()]
-	certo(P[F.VAI][0] != P[F.PARA][0] and P[F.ATENCAO][0] != P[F.PARA][0] and absf(cinzas[0] - cinzas[2]) > 0.12, "15 palavra, desenho e claridade diferentes por fase")
-	# 17 acabou o tempo sem ninguém chegar
+	certo(P[F.VAI][0] != P[F.PARA][0] and P[F.ATENCAO][0] != P[F.PARA][0] and absf(P[F.VAI][1].get_luminance() - P[F.PARA][1].get_luminance()) > 0.12, "15 palavra, desenho e claridade diferentes por fase")
+	# acabou o tempo: quem não cruzou sai, um chinelo de cada vez, e a ordem é por distância
 	await luz_nova()
 	var fins := []
 	rl.acabou.connect(func(c): fins.append(c))
 	por(b, Vector3(2, 0.02, 3), PI)
 	fase(F.VAI, 500.0)
 	rl.t = RegraLuz.LIMITE - 0.1
-	await luz(20)
-	certo(fins.size() == 1 and fins[0][0]["lugar"] == 0 and fins[0][0]["jogador"] == b, "17 tempo esgotado: ninguém vence, ordem por distância")
-	# 20 empurrões ao mesmo tempo no fim do VAI
+	await luz(150)
+	certo(fins.size() == 1 and pegos.size() == 2 and pegos[0][1] == "tempo" and fins[0][0]["lugar"] == 0 and fins[0][0]["jogador"] == b, "16 tempo esgotado: todos fora, ninguém vence, ordem por distância")
+	# empurrões ao mesmo tempo no fim do VAI
 	await luz_nova()
 	por(a, Vector3(0, 0.02, 4), PI)
 	por(b, Vector3(0, 0.02, 2.9), 0.0)
@@ -828,11 +838,21 @@ func t_luz_regras() -> bool:
 	await luz(20)
 	fase(F.PARA)
 	await luz(100)
-	certo(pegos.is_empty(), "20 empurrões simultâneos: ninguém é punido por ser jogado")
+	certo(pegos.is_empty(), "17 empurrões simultâneos: ninguém é eliminado por ser jogado")
+	# reação de gente: solta a direção 0,35 s depois da virada, correndo no máximo
+	await luz_nova()
+	fase(F.VAI, 0.6)
+	ca.mover = Vector2(0, -1)
+	ca.botoes = Comando.CORRER
+	await luz(36 + 21)
+	ca.mover = Vector2.ZERO
+	await luz(30)
+	var folga := RegraLuz.AVISO + RegraLuz.TOLERANCIA + RegraLuz.PASSOS_MEXER / 60.0
+	certo(pegos.is_empty() and folga > 0.8, "18 dá tempo de reagir: %.2f s da virada até valer" % folga)
 	return true
 
 
-## Partidas inteiras no Estúdio 7, com 2 e com 7, só de robôs (casos 14, 16 e 19)
+## Partidas inteiras no campo, com 2, 4 e 7, só de robôs, trocando a qualidade no meio
 func t_luz_partidas() -> bool:
 	print("Luz Vermelha: partidas inteiras")
 	if arena != null:
@@ -840,18 +860,19 @@ func t_luz_partidas() -> bool:
 		await get_tree().process_frame
 		arena = null
 	var lugares := {}
-	var total_pegos := 0
+	var fora_total := 0
+	var salvos := 0
 	var total_emp := 0
-	for par in [[2, 101], [7, 1], [7, 2], [7, 3], [7, 4], [4, 5]]:
+	var gente := 0
+	for par in [[2, 101], [7, 1], [7, 2], [7, 3], [7, 4], [4, 5], [7, 6], [7, 7]]:
 		var p := LuzVermelha.new()
 		p.sozinho = false
 		p.automatico = true
 		p.participantes = par[0]
 		p.semente = par[1]
 		add_child(p)
-		var d := {"fim": [], "pegos": 0, "emp": 0, "ruim": 0, "cara": 0}
+		var d := {"fim": [], "emp": 0, "ruim": 0}
 		p.regra.acabou.connect(func(c): d["fim"] = c)
-		p.regra.flagrado.connect(func(_j, _m, _q): d["pegos"] += 1)
 		for j in p.jogadores:
 			j.evento.connect(func(n, _x): d["emp"] += 1 if n == "empurrao_acerta" else 0)
 		var livre := true
@@ -865,21 +886,26 @@ func t_luz_partidas() -> bool:
 			t0 += 1.0 / 60.0
 			if int(t0 * 60.0) % 200 == 0:
 				Qualidade.aplicar((randi() % 3) as Qualidade.Nivel, p, false)
-			if p.regra.fase == RegraLuz.Fase.ATENCAO and p.regra.t_fase > 0.05 and p.apresentador.cara != "atencao":
-				d["cara"] += 1
 			for j in p.jogadores:
-				if not j.global_position.is_finite() or j.global_position.y < -1.0:
+				var q := j.global_position
+				if not q.is_finite() or q.y < -1.0 or absf(q.x) > LuzVermelha.PAREDE or (p.regra.na_pista(j) and absf(q.x) > LuzVermelha.CERCA):
 					d["ruim"] += 1
+		await passos(200)
 		var c: Array = d["fim"]
-		var chegaram := c.filter(func(x): return x["lugar"] > 0)
-		total_pegos += d["pegos"]
+		var ok_salvos := c.filter(func(x): return x["lugar"] > 0)
+		var de_frente := ok_salvos.filter(func(x): return cos((x["jogador"] as Jogador).frente) > 0.9).size()
+		salvos += ok_salvos.size()
+		fora_total += c.size() - ok_salvos.size()
+		gente += c.size()
 		total_emp += d["emp"]
 		for x in c:
 			var id: String = (x["jogador"] as Jogador).id_personagem
-			lugares[id] = lugares.get(id, []) + ["%d%%" % int(x["progresso"] * 100.0) if x["lugar"] == 0 else "%dº" % x["lugar"]]
-		certo(livre and c.size() == par[0] and chegaram.size() >= 1 and d["ruim"] == 0 and d["cara"] == 0, "%d robôs: %d chegaram em %.0f s, %d flagras, %d empurrões" % [par[0], chegaram.size(), p.regra.t, d["pegos"], d["emp"]])
+			lugares[id] = lugares.get(id, []) + ["%d m" % int(x["progresso"] * RegraLuz.PISTA) if x["lugar"] == 0 else "%dº" % x["lugar"]]
+		certo(livre and c.size() == par[0] and d["ruim"] == 0 and de_frente == ok_salvos.size() and p._chinelos.is_empty(), "%d robôs: %d salvos em %.0f s, %d empurrões" % [par[0], ok_salvos.size(), p.regra.t, d["emp"]])
+		p.recomecar()
+		certo(p.regra.vivos().size() == par[0] and p.jogadores.all(func(j): return j.global_position.z > RegraLuz.LARGADA_Z), "   recomeça com todo mundo na largada")
 		p.queue_free()
 		await get_tree().process_frame
 	print("   lugares: ", lugares)
-	certo(total_pegos > 0 and total_emp > 3, "há flagras (%d) e empurrões (%d): não é passeio" % [total_pegos, total_emp])
+	certo(fora_total > gente * 0.15 and salvos > gente * 0.25 and total_emp > 3, "de %d, %d fora e %d salvos, com %d empurrões: nem passeio nem massacre" % [gente, fora_total, salvos, total_emp])
 	return true

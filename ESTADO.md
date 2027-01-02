@@ -2,7 +2,9 @@
 
 Leia este arquivo primeiro ao continuar num chat novo. 1º de janeiro de 2027.
 
-**Publicado e instalado no PC do dono: 0.3.0** (`main`). **Nesta cópia, ramo `visual-aa`, ainda sem publicar:** acabamento dos bonecos, apresentador vivo e a prova Luz Vermelha. O dono pediu para não publicar até ele avaliar.
+**Publicado: 0.4.0** (`main` e branch `updates`). Regra do dono: **toda atualização vai para o GitHub na hora**, código e atualização do jogo instalado, sem perguntar de novo.
+
+O dono aprovou skins, jogabilidade e gráficos da 0.3.0. Reprovou a 1ª versão da Luz Vermelha (ida e volta no Estúdio 7) e o volume do som; os dois foram refeitos na 0.4.0.
 
 ## Onde estamos
 
@@ -11,7 +13,7 @@ Leia este arquivo primeiro ao continuar num chat novo. 1º de janeiro de 2027.
 | 1. Conferir | pronta |
 | 2. Boneco jogável (cenário cinza) | pronta nos testes automáticos; **falta o dono jogar e aprovar a sensação** |
 | 3. Online com atraso simulado | não começou |
-| 4. Visual final | **em andamento**: Estúdio 7, bonecos com cabelo 3D e expressão, e a 1ª prova (Luz Vermelha, `scenes/provas/LuzVermelha.tscn`) prontos para avaliação |
+| 4. Visual final | **em andamento**: Estúdio 7 e bonecos aprovados; Luz Vermelha refeita no campo grande, esperando o dono jogar |
 | 5. Partida inteira | não começou |
 | 6. Instalador | adiantado a pedido: instalador e atualização automática prontos |
 | 7. Até 12 provas | não começou |
@@ -34,7 +36,7 @@ Regra do projeto: não ir para a etapa 5 com a 2 ruim.
 - **Qualidade:** F1 Baixo, F2 Médio, F3 Alto (`Qualidade.gd`; teclado do dono é um AULA F75, Fn+W se o F3 trocar de janela), escolha guardada.
 - `scenes/Arena.tscn` continua sendo o cenário cinza dos testes.
 
-## Acabamento (ramo `visual-aa`)
+## Acabamento
 
 `Visual.novo` liga e desliga tudo isto na mesma partida (tecla **V**); os testes provam que a partida sai idêntica dos dois jeitos.
 
@@ -47,9 +49,19 @@ Regra do projeto: não ir para a etapa 5 com a 2 ruim.
 
 ## Luz Vermelha (`scripts/provas/`)
 
-- `RegraLuz.gd` só regra, `RoboLuz.gd` robôs, `LuzVermelha.gd` cena, `scripts/ui/PainelProva.gd` placar. Tecla **P** no modo livre entra; R recomeça; P sai; TAB troca de boneco antes da largada.
-- Já constava: frase, avisos justos, empurrão livre antes do aviso, mesma regra para todos. **Proposto por mim, a confirmar jogando:** 5 travessias, VAI de 2 a 4 s, aviso fixo de 0,9 s, PARA de 1,2 a 2 s, limite de 120 s, 20 s depois do primeiro chegar, quem é pego recua de 2,5 a 7 m, agarrar desligado.
-- Infração se mede pelo **comando** (direção por 67 ms ou pulo/jato novo), nunca pela posição.
+Pedido do dono: "igual à do Round 6", com um velho gordo barbudo gigante no lugar da boneca, em linha reta, cenário maior. Nada da série foi copiado: boneco, voz, melodia, campo e castigo são nossos.
+
+- **Regra** (`RegraLuz.gd`): 90 m, uma travessia. O Vovô canta "batatinha frita, um, dois, três" de costas (1,7 a 4 s, compasso muda), vira em 0,70 s e olha de 2 a 3,6 s. Mexeu no vermelho, está fora. 90 s no total; quem não cruzou sai. Empurrar só enquanto ele canta; agarrar desligado.
+- Infração se mede pelo **comando** (direção por 67 ms ou pulo/jato novo), nunca pela posição: ser empurrado, escorregar ou cair não elimina. Da virada até valer são 0,89 s.
+- **Saída sem sangue:** chinelo gigante, tombo, confete e cantinho do castigo. Quem sai assiste ao líder; R recomeça a qualquer hora.
+- **Vovô** (`Gigante.gd`, `tools/cenario/gigante.py`, `shaders/gigante.gdshader`): esculpido por código, uns 22 m, braços em dois ossos, barba com mola, olhos que acendem e encaram um por um.
+- **Campo** (`LuzVermelha.gd`): galpão de 50 × 138 × 30 m com céu pintado (`pintura.gdshader`), chão (`campo.gdshader`), peças recortadas (`recorte.gdshader`), relógio, varal, bandeirinhas.
+- **Voz** (`tools/fazer_voz.py`): sílabas do espeak-ng afinadas numa melodia nossa. A cantiga aparece escrita sílaba por sílaba, para quem joga sem som.
+- Só robôs: partidas de 34 a 49 s, cerca de 2 em cada 3 chegam. Tecla **P** no modo livre entra e sai; TAB troca de boneco antes da largada.
+
+## Som (`Sons.gd`)
+
+Três canais (Efeitos, Avisos, Ambiente), compressor, limitador em −3 dB, no máximo dois sons iguais juntos, entrada macia de 1,2 s. Teclas **−** e **+** mudam o volume, **M** silencia; fica guardado. Medir: `tests/Volume.tscn` e `tools/medir_som.py`. Antes: pico +5,4 dB com 2.019 amostras estouradas. Agora: pico −9 dB, nenhuma.
 
 ## Decisões
 
@@ -73,7 +85,7 @@ Regra do projeto: não ir para a etapa 5 com a 2 ruim.
 
 ## O que não foi testado
 
-- **Médio no PC do dono, versão 0.3.0: 257 QPS; Alto: 168 QPS** (fotos dele). A versão nova ainda não rodou em placa de vídeo nenhuma: medir com `tests/Desempenho.tscn`. GTX 1060 segue sem medir.
+- **Médio no PC do dono, versão 0.3.0: 257 QPS; Alto: 168 QPS** (fotos dele). A 0.4.0 ainda não rodou em placa de vídeo nenhuma. O campo novo desenha 0,9 a 2,8 milhões de triângulos, menos que o Estúdio 7 no médio. GTX 1060 segue sem medir.
 
 - Windows de verdade, placa de vídeo, quadros por segundo, som ouvido por gente, controle físico. Instalar, atualizar, abrir e desinstalar foram testados no Wine 9, um simulador de Windows. Lá o jogo só abre com `WINEDLLOVERRIDES=dinput8=`; o executável oficial do Godot tem o mesmo erro, então é do Wine.
 - Internet: nada de rede existe ainda.

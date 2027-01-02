@@ -6,6 +6,8 @@
 | [Godot](https://github.com/godotengine/godot/releases/tag/4.7.2-stable) | 4.7.2-stable, SHA-512 conferido | MIT | motor e exportação |
 | [Blender (bpy)](https://pypi.org/project/bpy/) | 5.3.1 | GPL (só a ferramenta; o que se cria é do dono) | modelar as peças |
 | numpy, scipy, opencv, numba, trimesh, embreex, fonttools | do PyPI | livres | pintar e calcular materiais |
+| [espeak-ng](https://github.com/espeak-ng/espeak-ng), pelo pacote [espeakng-loader](https://pypi.org/project/espeakng-loader/) | 1.52.0 / 0.2.4 | GPL 3 (só a ferramenta, fora do jogo) / MIT | falar as sílabas do Vovô |
+| scikit-image | 0.26 | BSD | esculpir o Vovô |
 | Go | 1.27.5 | BSD | atualizador automático |
 | NSIS | 3.09 | zlib/libpng | instalador |
 | Wine | 9.0 | LGPL | testar instalador e atualização fora do Windows |

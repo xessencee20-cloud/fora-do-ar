@@ -34,6 +34,8 @@ static func aplicar(n: Nivel, arena: Node, guardar := true) -> void:
 	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if baixo else Viewport.SCALING_3D_MODE_BILINEAR
 	v.scaling_3d_scale = 0.72 if baixo else 1.0
 	v.positional_shadow_atlas_size = [2048, 4096, 8192][n]
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 8192][n], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][n])
 	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][n])
 	RenderingServer.environment_set_volumetric_fog_volume_size([48, 64, 128][n], [48, 64, 96][n])
 	RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_MEDIUM if alto else RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED)
@@ -44,8 +46,8 @@ static func aplicar(n: Nivel, arena: Node, guardar := true) -> void:
 		e.ssr_enabled = alto
 		e.volumetric_fog_enabled = not baixo
 		e.fog_enabled = baixo
-		e.fog_light_color = Color(0.05, 0.055, 0.075)
-		e.fog_density = 0.012
+		e.fog_light_color = arena.neblina_baixo[0]
+		e.fog_density = arena.neblina_baixo[1]
 	for l: Light3D in arena.find_children("*", "Light3D", true, false):
 		if l.has_meta("sombra") and l.get_meta("sombra"):
 			l.shadow_enabled = not baixo or l.light_energy > 16.0

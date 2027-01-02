@@ -17,9 +17,11 @@ var _plataforma: AnimatableBody3D
 var _t := 0.0
 var _objetos := []
 var ambiente: Environment
+var neblina_baixo := [Color(0.05, 0.055, 0.075), 0.012] # no nível baixo, a neblina simples faz o papel da outra
 
 
 func _ready() -> void:
+	Sons.entrar()
 	_luz()
 	_cenario()
 	efeitos = Efeitos.new()
@@ -62,6 +64,7 @@ func nascer(id: String, onde: Vector3, olhar: float) -> Jogador:
 	efeitos.escutar(j)
 	Qualidade.vestir(c)
 	jogadores.append(j)
+	camera.todos = jogadores
 	return j
 
 
@@ -69,7 +72,7 @@ func comandar(i: int) -> void:
 	no_comando = i
 	for k in jogadores.size():
 		jogadores[k].fonte = controles.comando if k == i else robo.comando
-		(jogadores[k].get_meta("corpo") as Corpo).malha.transparency = 0.0
+		(jogadores[k].get_meta("corpo") as Corpo).esmaecer(0.0)
 	robo.inimigo = jogadores[i]
 	camera.seguir(jogadores[i])
 	painel.jogador = jogadores[i]
@@ -90,6 +93,12 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			get_tree().change_scene_to_file("res://scenes/provas/LuzVermelha.tscn")
 		KEY_V: # compara o acabamento novo com o antigo na mesma partida
 			Visual.novo = not Visual.novo
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			Sons.mudar_volume(-1)
+		KEY_EQUAL, KEY_KP_ADD:
+			Sons.mudar_volume(1)
+		KEY_M:
+			Sons.mudar_volume(0)
 		KEY_H:
 			painel.ajuda = not painel.ajuda
 

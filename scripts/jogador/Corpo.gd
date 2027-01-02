@@ -105,6 +105,12 @@ func montar(dono: Jogador) -> void:
 	_pos_ult = jogador.global_position
 
 
+func esmaecer(v: float) -> void:
+	malha.transparency = v
+	if cabelo != null:
+		cabelo.transparency = v
+
+
 func _ao_evento(nome: String, d: Dictionary) -> void:
 	match nome:
 		"pouso":

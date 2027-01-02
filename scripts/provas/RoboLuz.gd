@@ -1,14 +1,16 @@
 class_name RoboLuz
 extends RefCounted
 ## Completa as vagas na Luz Vermelha. Joga só com Comando e vê o mesmo que uma pessoa: a fase e quem está perto.
-## Reage com atraso, às vezes se distrai e é pego, e empurra quem estiver na frente.
+## Reage com atraso, às vezes se distrai e leva chinelada, e empurra quem estiver na frente. Os medrosos param antes do "três".
 
 var regra: RegraLuz
 var reacao := 0.38 # segundos para parar depois do aviso
-var distrai := 0.10 # chance de só notar tarde demais
+var distrai := 0.06 # chance de só notar tarde demais
 var encrenca := 0.55 # vontade de empurrar
 var _rng := RandomNumberGenerator.new()
 var _freia := 0.4
+var medo := 0.3 # chance de parar antes da hora
+var _ate := 99 # sílaba em que o medroso para
 var _larga := 0.2
 var _fase := -1
 var _lado := 1.0
@@ -22,10 +24,11 @@ var _coluna := 0.0
 func _init(r: RegraLuz, semente: int) -> void:
 	regra = r
 	_rng.seed = semente * 7919 + 13
-	reacao = _rng.randf_range(0.28, 0.52)
-	distrai = _rng.randf_range(0.05, 0.14)
+	reacao = _rng.randf_range(0.24, 0.46)
+	distrai = _rng.randf_range(0.04, 0.13)
+	medo = _rng.randf_range(0.10, 0.45)
 	encrenca = _rng.randf_range(0.30, 0.80)
-	_coluna = _rng.randf_range(-2.4, 2.4)
+	_coluna = _rng.randf_range(-7.0, 7.0)
 	_lado = 1.0 if _rng.randf() < 0.5 else -1.0
 
 
@@ -38,22 +41,22 @@ func comando(j: Jogador) -> Comando:
 			if _rng.randf() < distrai:
 				_freia = RegraLuz.AVISO + _rng.randf_range(0.18, 0.40)
 		elif regra.fase == RegraLuz.Fase.VAI:
-			_larga = _rng.randf_range(0.10, 0.38)
+			_larga = _rng.randf_range(0.10, 0.42)
+			_ate = _rng.randi_range(6, 8) if _rng.randf() < medo else 99
 	var anda := false
 	match regra.fase:
 		RegraLuz.Fase.VAI:
-			anda = regra.t_fase > _larga
+			anda = regra.t_fase > _larga and regra.silaba < _ate
 		RegraLuz.Fase.ATENCAO:
-			anda = regra.t_fase < _freia
+			anda = regra.t_fase < _freia and _ate == 99
 		RegraLuz.Fase.PARA:
-			anda = RegraLuz.AVISO + regra.t_fase < _freia
-	if not anda:
+			anda = RegraLuz.AVISO + regra.t_fase < _freia and _ate == 99
+	if not anda or not regra.na_pista(j):
 		_pos = j.global_position
 		_preso = 0
 		return c
 	_conta += 1
-	var frente := -1.0 if regra.indo_ao_palco(j) else 1.0
-	var rumo := Vector3(clampf((_coluna - j.global_position.x) * 0.25, -0.5, 0.5), 0, frente).normalized()
+	var rumo := Vector3(clampf((_coluna - j.global_position.x) * 0.12, -0.35, 0.35), 0, -1.0).normalized()
 	if _conta % 5 == 0:
 		_desvio = _caminho(j, rumo)
 	rumo = rumo.rotated(Vector3.UP, _desvio)
@@ -64,11 +67,11 @@ func comando(j: Jogador) -> Comando:
 		_pos = j.global_position
 		if _preso > 0:
 			_lado = -_lado
-			_coluna = _rng.randf_range(-3.0, 3.0)
+			_coluna = _rng.randf_range(-9.0, 9.0)
 			c.botoes |= Comando.PULAR
 	if regra.fase == RegraLuz.Fase.VAI and j.t_recarga <= 0.0 and _conta % 6 == 0:
 		for o in regra.ordem:
-			if o == j or regra.fichas[o]["lugar"] > 0 or o.estado != Jogador.Estado.LIVRE:
+			if o == j or not regra.na_pista(o) or o.estado != Jogador.Estado.LIVRE:
 				continue
 			var d := o.global_position - j.global_position
 			if d.length() < 1.45 and d.normalized().dot(j.vetor_frente()) > 0.75 and _rng.randf() < encrenca * 0.35:

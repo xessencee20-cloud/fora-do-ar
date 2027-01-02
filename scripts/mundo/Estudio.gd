@@ -45,7 +45,8 @@ func _ready() -> void:
 	som.loop_end = 44100 * 12
 	var toca := AudioStreamPlayer.new()
 	toca.stream = som
-	toca.volume_db = -20.0
+	toca.volume_db = -18.0
+	toca.bus = "Ambiente"
 	add_child(toca)
 	toca.play()
 

@@ -8,6 +8,8 @@
 | Peças e materiais do estúdio | `tools/cenario/`, feitos por código, nada baixado | do dono |
 | Todos os sons | calculados por `tools/fazer_sons.py` | do dono |
 | Mechas de cabelo, pálpebras e expressões | geradas por `tools/bonecos/cabelo.py` e pelos shaders, sobre a pintura original da turma | do dono |
+| Vovô gigante, campo, céu pintado e peças de madeira | `tools/cenario/gigante.py` e shaders do projeto, nada baixado | do dono |
+| Voz do Vovô (sílabas e risada) | gerada com espeak-ng 1.52 e tratada por `tools/fazer_voz.py`; o programa não vai no jogo | do dono |
 | Selo, setas e riscos do chão | desenhados por `tools/cenario/marcas.py` | do dono |
 | Godot Engine | godotengine.org | MIT |
 

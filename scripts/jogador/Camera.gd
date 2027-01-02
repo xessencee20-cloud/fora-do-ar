@@ -11,6 +11,7 @@ var giro := PI # olhando para a frente do boneco, pelas costas
 var inclina := 0.30
 var sensibilidade := 0.0026
 var tremor_ligado := 1.0
+var todos: Array[Jogador] = [] # quem ficar colado na lente some para não tapar a tela
 var _dist := DIST
 var _foco := Vector3.ZERO
 var _trauma := 0.0
@@ -93,7 +94,11 @@ func _process(delta: float) -> void:
 	rotate_object_local(Vector3.UP, tr.y * 0.035)
 	rotate_object_local(Vector3.BACK, sin(_t * 47.0) * q * 0.025)
 	# Muito perto da parede: o próprio boneco some para não tapar a tela
-	corpo.malha.transparency = clampf(1.0 - (_dist - 0.7) / 0.7, 0.0, 0.85)
+	corpo.esmaecer(clampf(1.0 - (_dist - 0.7) / 0.7, 0.0, 0.85))
+	for j in todos:
+		if j != alvo and is_instance_valid(j):
+			var d := ((j.get_meta("corpo") as Corpo).pos_visual + Vector3.UP * 1.1).distance_to(global_position) if current else 9.0
+			(j.get_meta("corpo") as Corpo).esmaecer(clampf((2.5 - d) / 0.9, 0.0, 0.88))
 
 
 func _espaco_livre(de: Vector3, vetor: Vector3) -> float:

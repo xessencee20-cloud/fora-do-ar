@@ -2,11 +2,12 @@ class_name PainelProva
 extends Control
 ## Placar da Luz Vermelha. Cada fase tem forma, palavra e cor próprias, para se entender sem som e sem distinguir cores.
 
+const LETRA := ["BA", "TA", "TI", "NHA ", "FRI", "TA  ", "1,  ", "2,  ", "3!"]
 const FICHA := { # palavra, cor
 	RegraLuz.Fase.PREPARO: ["PREPARE-SE", Color("f4efe4")],
-	RegraLuz.Fase.VAI: ["VAI", Color("43d98c")],
-	RegraLuz.Fase.ATENCAO: ["ATENÇÃO", Color("ffb020")],
-	RegraLuz.Fase.PARA: ["PARA", Color("ff3b36")],
+	RegraLuz.Fase.VAI: ["CORRE", Color("43d98c")],
+	RegraLuz.Fase.ATENCAO: ["VIROU", Color("ffb020")],
+	RegraLuz.Fase.PARA: ["PARADO", Color("ff3b36")],
 	RegraLuz.Fase.FIM: ["FIM", Color("f4efe4")],
 }
 
@@ -19,7 +20,6 @@ var _faixa2 := ""
 var _faixa_cor := Painel.TINTA
 var _faixa_t := 9.0
 var _faixa_dura := 1.6
-var _marcas := {} # jogador -> [texto, tempo]
 var _barra := {} # jogador -> progresso mostrado
 var _final := []
 var _t_fim := 0.0
@@ -34,7 +34,6 @@ func _ready() -> void:
 
 func limpar() -> void:
 	_final = []
-	_marcas.clear()
 	_barra.clear()
 	_faixa_t = 9.0
 
@@ -52,25 +51,18 @@ func _meu(j: Jogador) -> bool:
 
 
 func flagrou(j: Jogador, motivo: String) -> void:
-	_marcas[j] = ["FLAGRADO", 1.8]
 	if _meu(j):
-		_falar("FLAGRADO!", "Você %s no vermelho e voltou um pouco" % motivo, FICHA[RegraLuz.Fase.PARA][1], 1.9)
-
-
-func passou(j: Jogador, perna: int) -> void:
-	_marcas[j] = ["VIROU", 1.0]
-	if _meu(j):
-		_falar("ÚLTIMA!" if perna == RegraLuz.PERNAS - 1 else "VOLTA!" if perna % 2 == 1 else "DE NOVO!", "Corra até a entrada" if perna % 2 == 1 else "Corra até o palco", Painel.AMARELO, 1.2)
+		_falar("FORA!", "O tempo acabou" if motivo == "tempo" else "O Vovô viu você: %s na hora errada" % motivo, FICHA[RegraLuz.Fase.PARA][1], 2.2)
 
 
 func chegou(j: Jogador, lugar: int) -> void:
 	if _meu(j):
-		_falar("%dº LUGAR!" % lugar, "Assista aos outros tentando", Painel.AMARELO, 2.4)
+		_falar("%dº LUGAR!" % lugar, "Salvo! Agora assista aos outros", Painel.AMARELO, 2.4)
 
 
 func fim(classificacao: Array) -> void:
 	_final = classificacao
-	_t_fim = 0.0
+	_t_fim = -0.9 # deixa a cena respirar antes da tabela
 	_faixa_t = 9.0
 
 
@@ -78,10 +70,6 @@ func _process(delta: float) -> void:
 	_t += delta
 	_t_fim += delta
 	_faixa_t += delta
-	for j in _marcas.keys():
-		_marcas[j][1] -= delta
-		if _marcas[j][1] <= 0.0:
-			_marcas.erase(j)
 	for j in prova.regra.ordem:
 		_barra[j] = lerpf(_barra.get(j, 0.0), prova.regra.progresso(j), 1.0 - exp(-10.0 * delta))
 	queue_redraw()
@@ -135,7 +123,7 @@ func _draw() -> void:
 	var f: Array = FICHA[g.fase]
 	var cor: Color = f[1]
 	var eu: Jogador = prova.jogadores[prova.no_comando]
-	var cheguei: bool = g.fichas[eu]["lugar"] > 0
+	var cheguei := not g.na_pista(eu) # chegou ou saiu: só assiste
 	if g.fase != RegraLuz.Fase.FIM:
 		# moldura da tela: quem está de costas para as TVs também vê a fase. Cheia no PARA, tracejada no aviso
 		if g.fase == RegraLuz.Fase.PARA and not cheguei:
@@ -156,22 +144,25 @@ func _draw() -> void:
 		draw_rect(Rect2(q.position.x + 2, q.end.y, q.size.x - 18, 5), cor)
 		_simbolo(g.fase, Vector2(q.position.x + 62, q.get_center().y), 25.0, cor)
 		_texto(_forte, f[0], Vector2(q.position.x + 106, q.get_center().y + 16), 46, cor)
-		var perna: int = g.fichas[eu]["perna"]
-		var ordem_txt := "TRAVESSIA %d DE %d   ATÉ %s" % [mini(perna + 1, RegraLuz.PERNAS), RegraLuz.PERNAS, "O PALCO" if g.indo_ao_palco(eu) else "A ENTRADA"] if not cheguei else "VOCÊ CHEGOU EM %dº" % g.fichas[eu]["lugar"]
-		var lo := _forte.get_string_size(ordem_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 32
-		draw_rect(Rect2(w * 0.5 - lo * 0.5, 115, lo, 30), Painel.FUNDO)
-		_texto(_forte, ordem_txt, Vector2(w * 0.5, 136), 17, Painel.TINTA, true)
+		if g.fase == RegraLuz.Fase.VAI:
+			_cantiga(w, g.silaba)
+		else:
+			var txt: String = {RegraLuz.Fase.PREPARO: "90 METROS ATÉ O VOVÔ", RegraLuz.Fase.ATENCAO: "ELE ESTÁ OLHANDO", RegraLuz.Fase.PARA: "NÃO MEXA NADA"}[g.fase]
+			if cheguei:
+				txt = "VOCÊ CHEGOU EM %dº" % g.fichas[eu]["lugar"] if g.fichas[eu]["lugar"] > 0 else "VOCÊ ESTÁ FORA   R  JOGAR DE NOVO"
+			var lo := _forte.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 32
+			draw_rect(Rect2(w * 0.5 - lo * 0.5, 115, lo, 30), Painel.FUNDO)
+			_texto(_forte, txt, Vector2(w * 0.5, 136), 17, Painel.TINTA, true)
 		if g.fase == RegraLuz.Fase.PREPARO:
-			_texto(_forte, "%d" % ceili(g.dura - g.t_fase), Vector2(w * 0.5, h * 0.46), 110, Painel.AMARELO, true)
-			_linha("Avance quando o olho dormir, pare quando ele abrir.", h * 0.56)
-			_linha("Empurre os amigos antes do aviso!", h * 0.56 + 40)
+			_linha("Corra enquanto ele canta. Congele quando ele virar.", h * 0.72)
+			_linha("Mexeu, está fora!", h * 0.72 + 42)
+			if g.dura - g.t_fase < 3.0: # de lado, para não tapar o Vovô nem o boneco
+				_texto(_forte, "%d" % ceili(g.dura - g.t_fase), Vector2(w * 0.34, h * 0.50), 130, Painel.AMARELO, true)
 	if not _final.is_empty():
 		_resultado(w, h)
 		return
 	# relógio
 	var resta := maxf(0.0, RegraLuz.LIMITE - g.t)
-	if g.t_final > 0.0:
-		resta = minf(resta, g.t_final)
 	draw_rect(Rect2(36, 32, 132, 46), Painel.FUNDO)
 	_texto(_forte, "%d:%02d" % [int(resta) / 60, int(resta) % 60], Vector2(54, 66), 28, Painel.VERMELHO if resta < 10.0 and fmod(_t, 0.5) < 0.3 else Painel.TINTA)
 	# corrida: uma linha por pessoa, com as travessias marcadas
@@ -184,18 +175,17 @@ func _draw() -> void:
 		draw_rect(Rect2(36, y, 258, 29), Painel.FUNDO)
 		draw_rect(Rect2(36, y, 6, 29), ficha["cor"])
 		_texto(_forte if j == eu else _media, ficha["nome"], Vector2(52, y + 20), 15, Painel.AMARELO if j == eu else Painel.TINTA)
-		var l1 := 148.0 / RegraLuz.PERNAS
-		for k in RegraLuz.PERNAS:
-			var r := Rect2(140 + k * l1, y + 11, l1 - 3.0, 8)
-			draw_rect(r, Color(1, 1, 1, 0.14))
-			var v := clampf(_barra.get(j, 0.0) * RegraLuz.PERNAS - k, 0.0, 1.0)
-			draw_rect(Rect2(r.position, Vector2((l1 - 3.0) * v, 8)), ficha["cor"])
-		if _marcas.has(j):
-			draw_rect(Rect2(138, y + 3, 152, 23), Color(0.10, 0.05, 0.06, 0.95))
-			_texto(_forte, _marcas[j][0], Vector2(214, y + 20), 14, Painel.VERMELHO if _marcas[j][0] == "FLAGRADO" else Painel.AMARELO, true)
-		elif g.fichas[j]["lugar"] > 0:
+		var ff: Dictionary = g.fichas[j]
+		var r := Rect2(140, y + 11, 148, 8)
+		draw_rect(r, Color(1, 1, 1, 0.14))
+		draw_rect(Rect2(r.position, Vector2(148.0 * clampf(_barra.get(j, 0.0), 0.0, 1.0), 8)), ficha["cor"])
+		if ff["fora"]: # escurece a linha, risca o nome e escreve: dá para entender sem cor
+			draw_rect(Rect2(42, y, 252, 29), Color(0.05, 0.05, 0.07, 0.62))
+			draw_line(Vector2(50, y + 15), Vector2(130, y + 15), Painel.VERMELHO, 2.0)
+			_texto(_forte, "FORA", Vector2(214, y + 20), 15, Painel.VERMELHO, true)
+		elif ff["lugar"] > 0:
 			draw_rect(Rect2(138, y + 3, 152, 23), Color(ficha["cor"], 0.9))
-			_texto(_forte, "CHEGOU EM %dº" % g.fichas[j]["lugar"], Vector2(214, y + 20), 13, Color("15161a"), true)
+			_texto(_forte, "CHEGOU EM %dº" % ff["lugar"], Vector2(214, y + 20), 13, Color("15161a"), true)
 	# recado grande
 	if _faixa_t < _faixa_dura and _final.is_empty():
 		var a := clampf((_faixa_dura - _faixa_t) * 4.0, 0.0, 1.0)
@@ -205,6 +195,18 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(w * 0.5 - l * 0.5 + 18, h * 0.60), Vector2(w * 0.5 + l * 0.5, h * 0.60), Vector2(w * 0.5 + l * 0.5 - 18, h * 0.60 + 122), Vector2(w * 0.5 - l * 0.5, h * 0.60 + 122)]), Color(Painel.FUNDO, 0.86 * a))
 		_texto(_forte, _faixa, Vector2(w * 0.5, h * 0.60 + 68), tam, Color(_faixa_cor, a), true)
 		_texto(_media, _faixa2, Vector2(w * 0.5, h * 0.60 + 102), 20, Color(Painel.TINTA, a), true)
+
+
+## A cantiga sílaba por sílaba: quem joga sem som sabe quanto falta para ele virar
+func _cantiga(w: float, agora: int) -> void:
+	var total := 0.0
+	for p in LETRA:
+		total += _forte.get_string_size(p, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	draw_rect(Rect2(w * 0.5 - total * 0.5 - 18, 113, total + 36, 38), Painel.FUNDO)
+	var x := w * 0.5 - total * 0.5
+	for i in LETRA.size():
+		_texto(_forte, LETRA[i], Vector2(x, 140 - (4 if i == agora else 0)), 24, Painel.AMARELO if i == agora else Painel.TINTA if i < agora else Color(Painel.TINTA, 0.30))
+		x += _forte.get_string_size(LETRA[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 
 
 func _linha(s: String, y: float) -> void:
@@ -233,7 +235,7 @@ func _resultado(w: float, h: float) -> void:
 		draw_rect(Rect2(q.position.x + 24, y, 7, 40), ficha["cor"])
 		_texto(_forte, "%dº" % c["lugar"] if c["lugar"] > 0 else "—", Vector2(q.position.x + 48, y + 29), 24, Painel.AMARELO if c["lugar"] > 0 else Color(Painel.TINTA, 0.5))
 		_texto(_forte, ficha["nome"], Vector2(q.position.x + 116, y + 28), 21, Painel.TINTA)
-		var info := "%.1f s" % c["tempo"] if c["lugar"] > 0 else "%d%% do caminho" % int(c["progresso"] * 100.0)
+		var info := "%.1f s" % c["tempo"] if c["lugar"] > 0 else "parou em %d m" % int(c["progresso"] * RegraLuz.PISTA)
 		_texto(_media, info, Vector2(q.position.x + 320, y + 27), 17, Painel.TINTA)
-		_texto(_media, "flagrado %dx" % c["flagras"] if c["flagras"] > 0 else "sem flagra", Vector2(q.position.x + 490, y + 27), 17, Color(Painel.TINTA, 0.75))
+		_texto(_media, "chegou" if c["lugar"] > 0 else "tempo acabou" if c["motivo"] == "tempo" else c["motivo"], Vector2(q.position.x + 490, y + 27), 17, Color(Painel.TINTA, 0.75))
 	_texto(_media, "R  jogar de novo      TAB  trocar de boneco      P  modo livre", Vector2(meio, q.end.y - 20), 16, Color(Painel.TINTA, 0.85), true)

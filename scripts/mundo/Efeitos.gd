@@ -8,6 +8,7 @@ signal coice(dir: Vector3, forca: float) # a câmera é empurrada na direção d
 const CORES := [Color("ffcf3f"), Color("ff5d73"), Color("45c8ff"), Color("7ddb5a"), Color("b184ff")]
 
 var _motores := {}
+var _t_cena := 0.0
 var _tontos := {} # jogador -> televisõezinhas em volta da cabeça
 
 
@@ -17,7 +18,9 @@ func escutar(j: Jogador) -> void:
 	if (j.get_meta("corpo") as Corpo).cadeira:
 		var m := AudioStreamPlayer3D.new()
 		m.stream = Sons.motor()
-		m.unit_size = 4.0
+		m.unit_size = 3.0
+		m.bus = "Efeitos"
+		m.max_db = -4.0
 		m.volume_db = -60.0
 		add_child(m)
 		m.play()
@@ -37,6 +40,7 @@ func _mostrou(nome: String, d: Dictionary, j: Jogador) -> void:
 
 
 func _process(delta: float) -> void:
+	_t_cena += delta
 	for j in _tontos.keys():
 		_girar_tonto(j, delta)
 	for j in _motores:
@@ -102,6 +106,8 @@ func _evento(nome: String, d: Dictionary, j: Jogador) -> void:
 			if _tontos.has(j):
 				_tontos[j]["sai"] = true
 		"renasceu":
+			if _t_cena < 0.6: # a cena está abrindo e todo mundo aparece junto: sem som nem fumaça
+				return
 			if _tontos.has(j):
 				_tontos[j]["sai"] = true
 			Sons.tocar("sumiu", p, 0.5, 1.5)
