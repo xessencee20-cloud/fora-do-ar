@@ -1,0 +1,24 @@
+{
+ "versao": "0.4.0",
+ "arquivos": [
+  {
+   "baixar": "ForaDoAr.exe-0.4.0.gz",
+   "destino": "ForaDoAr.exe",
+   "sha256": "3b4f4ec1239bed8ca6aa599afb1cf6b056e68c17bdd8887295ce130fe786bd8a",
+   "tamanho": 37837046
+  },
+  {
+   "baixar": "ForaDoAr.pck-0.4.0.gz",
+   "destino": "ForaDoAr.pck",
+   "sha256": "3c183f930657648648e03e36fdfb1fb1cd6cb1136c7dfe7f142750262abcae17",
+   "tamanho": 102197802,
+   "partes": 2
+  },
+  {
+   "baixar": "Atualizador.exe-0.4.0.gz",
+   "destino": "Atualizador.exe",
+   "sha256": "f2bca48f76c9d66d326ae6d4bf6c7e4fbdaea1e7d2e5808c9fe32835ef3fbf5c",
+   "tamanho": 3044074
+  }
+ ]
+}
