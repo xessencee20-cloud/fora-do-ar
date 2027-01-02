@@ -7,6 +7,8 @@
 | Pintura nova dos bonecos | `tools/bonecos/`, a partir dos modelos do dono | do dono |
 | Peças e materiais do estúdio | `tools/cenario/`, feitos por código, nada baixado | do dono |
 | Todos os sons | calculados por `tools/fazer_sons.py` | do dono |
+| Mechas de cabelo, pálpebras e expressões | geradas por `tools/bonecos/cabelo.py` e pelos shaders, sobre a pintura original da turma | do dono |
+| Selo, setas e riscos do chão | desenhados por `tools/cenario/marcas.py` | do dono |
 | Godot Engine | godotengine.org | MIT |
 
 Nenhum arquivo do UNFIT foi usado. Observação: a regra do projeto pede CC0 ou CC BY; a fonte é OFL, que também permite uso livre em jogo.
