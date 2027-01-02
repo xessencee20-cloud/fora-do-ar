@@ -20,7 +20,7 @@ void fragment() {
 	vec3 c = mix(escuro, medio, smoothstep(0.0, 0.5, tom));
 	c = mix(c, claro, smoothstep(0.55, 1.15, tom));
 	c = mix(vec3(0.030, 0.014, 0.010), c, COLOR.a);
-	ALBEDO = c * mix(0.55, 1.0, COLOR.g);
+	ALBEDO = c * mix(0.55, 1.0, COLOR.g) * 0.80;
 	NORMAL_MAP = vec3(f.g, 0.5, 1.0);
 	NORMAL_MAP_DEPTH = 0.55 * COLOR.a;
 	ROUGHNESS = max(aspereza + (0.5 - f.r) * 0.25, 0.46);

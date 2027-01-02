@@ -28,6 +28,9 @@ Para os gráficos, trocadas pelas de cima enquanto durar esta fase (continuam 3 
 
 Só os textos foram usados; nenhum script delas foi executado.
 
+Enviadas pelo dono em 01/01/2027, lidas por inteiro (só texto, sem rede, sem script que rode), em `.claude/skills/`: `fda-direcao`, `fda-elenco`, `fda-animacao`, `fda-empurrao`, `fda-estudio`, `fda-sinais`, `fda-paridade`, `fda-desempenho`, `fda-validacao`, `fda-luz-vermelha`.
+O jogo não depende dessa pasta para funcionar.
+
 ## Vistas e não usadas
 - `edemaistre/godot-expert-skills`: mesmo conteúdo da de luz, mas sem licença no repositório.
 - Poly Haven e ambientCG (texturas CC0): bloqueados na rede desta sessão. O dono pode liberar em Settings > Capabilities.

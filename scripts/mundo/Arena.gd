@@ -86,6 +86,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			painel.modo_robo = ["PARADO", "PASSEIA", "BRIGA"][robo.modo]
 		KEY_F1, KEY_F2, KEY_F3:
 			Qualidade.aplicar((e as InputEventKey).physical_keycode - KEY_F1 as Qualidade.Nivel, self)
+		KEY_P: # primeira prova, em teste
+			get_tree().change_scene_to_file("res://scenes/provas/LuzVermelha.tscn")
 		KEY_V: # compara o acabamento novo com o antigo na mesma partida
 			Visual.novo = not Visual.novo
 		KEY_H:

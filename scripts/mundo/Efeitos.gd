@@ -29,7 +29,7 @@ func _mostrou(nome: String, d: Dictionary, j: Jogador) -> void:
 	var p := j.global_position
 	match nome:
 		"freou":
-			Sons.tocar("prepara", p, 0.45, 0.62)
+			Sons.tocar("derrapa", p, 0.6)
 			_rasto(p + (d["dir"] as Vector3) * 0.25, d["dir"])
 		"errou":
 			Sons.tocar("prepara", p, 0.55, 1.45)
@@ -195,7 +195,7 @@ func _tonto(j: Jogador) -> void:
 	add_child(n)
 	for i in 3:
 		var tv := Node3D.new()
-		for par in [[Vector3(0.15, 0.12, 0.10), Vector3.ZERO, _mat_tv], [Vector3(0.105, 0.082, 0.01), Vector3(-0.012, 0, 0.052), _mat_tela], [Vector3(0.008, 0.09, 0.008), Vector3(0.03, 0.10, 0), _mat_tv], [Vector3(0.008, 0.08, 0.008), Vector3(-0.03, 0.095, 0), _mat_tv]]:
+		for par in [[Vector3(0.15, 0.12, 0.10), Vector3.ZERO, _mat_tv], [Vector3(0.115, 0.088, 0.112), Vector3.ZERO, _mat_tela], [Vector3(0.008, 0.09, 0.008), Vector3(0.03, 0.10, 0), _mat_tv], [Vector3(0.008, 0.08, 0.008), Vector3(-0.03, 0.095, 0), _mat_tv]]:
 			var mi := MeshInstance3D.new()
 			var b := BoxMesh.new()
 			b.size = par[0]
@@ -227,7 +227,7 @@ func _girar_tonto(j: Variant, delta: float) -> void:
 		var a: float = d["t"] * 4.2 + i * TAU / 3.0
 		tv.position = Vector3(cos(a) * 0.42, sin(a * 2.0) * 0.05, sin(a) * 0.42)
 		tv.rotation = Vector3(0, -a + PI * 0.5, sin(a * 3.0) * 0.25)
-		tv.scale = Vector3.ONE * maxf(float(d["tam"]), 0.001)
+		tv.scale = Vector3.ONE * maxf(float(d["tam"]) * 0.85, 0.001)
 
 
 ## Poeira baixa que sai para a frente quando alguém freia
@@ -316,7 +316,7 @@ func pancada(onde: Vector3, dir: Vector3, f: float) -> void:
 	# Anel que abre na direção da pancada
 	var anel := MeshInstance3D.new()
 	var tm := TorusMesh.new()
-	tm.inner_radius = 0.40
+	tm.inner_radius = 0.465 if Visual.novo else 0.40 # com a estrela, o anel vira só um fio
 	tm.outer_radius = 0.50
 	tm.rings = 40
 	anel.mesh = tm
@@ -331,7 +331,7 @@ func pancada(onde: Vector3, dir: Vector3, f: float) -> void:
 	anel.basis = Basis(Gestos._arco(Vector3.UP, dir))
 	anel.scale = Vector3(0.3, 0.3, 0.3)
 	var tw := anel.create_tween().set_parallel()
-	tw.tween_property(anel, "scale", Vector3(1.9, 0.5, 1.9) * (0.6 + 0.6 * f), 0.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_EXPO)
+	tw.tween_property(anel, "scale", Vector3(1.9, 0.5, 1.9) * (0.6 + 0.6 * f) * (0.62 if Visual.novo else 1.0), 0.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_EXPO)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.24)
 	tw.chain().tween_callback(anel.queue_free)
 	# Clarão curto no ponto do impacto

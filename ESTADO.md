@@ -1,6 +1,8 @@
 # ESTADO: Fora do Ar
 
-Leia este arquivo primeiro ao continuar num chat novo. Versão 0.3.0, 1º de janeiro de 2027.
+Leia este arquivo primeiro ao continuar num chat novo. 1º de janeiro de 2027.
+
+**Publicado e instalado no PC do dono: 0.3.0** (`main`). **Nesta cópia, ramo `visual-aa`, ainda sem publicar:** acabamento dos bonecos, apresentador vivo e a prova Luz Vermelha. O dono pediu para não publicar até ele avaliar.
 
 ## Onde estamos
 
@@ -9,7 +11,7 @@ Leia este arquivo primeiro ao continuar num chat novo. Versão 0.3.0, 1º de jan
 | 1. Conferir | pronta |
 | 2. Boneco jogável (cenário cinza) | pronta nos testes automáticos; **falta o dono jogar e aprovar a sensação** |
 | 3. Online com atraso simulado | não começou |
-| 4. Visual final | **em andamento, adiantado a pedido do dono**: Estúdio 7 e os 7 bonecos prontos para avaliação; falta a regra da prova |
+| 4. Visual final | **em andamento**: Estúdio 7, bonecos com cabelo 3D e expressão, e a 1ª prova (Luz Vermelha, `scenes/provas/LuzVermelha.tscn`) prontos para avaliação |
 | 5. Partida inteira | não começou |
 | 6. Instalador | adiantado a pedido: instalador e atualização automática prontos |
 | 7. Até 12 provas | não começou |
@@ -29,8 +31,25 @@ Regra do projeto: não ir para a etapa 5 com a 2 ruim.
 - **Bonecos** (`assets/bonecos`, refeitos por `tools/bonecos/`): a pintura original era uma foto de frente e outra de costas, com as laterais esticadas. Agora têm cabelo lateral de verdade, contorno em degradê, orelha de pele, textura única de 2048, relevo, aspereza, metal, sombra de contato e 8 níveis de detalhe. As rodas da cadeira giram.
 - **Estúdio 7** (`scripts/mundo/Estudio.gd`, cena inicial): palco, paredão de TVs em que o apresentador-máquina aparece como um olho gigante que segue o jogador, letreiro de lâmpadas, câmera que vigia, sala de mentira, arquibancada, canhões de luz, neblina volumétrica.
 - **Peças** feitas no Blender por código (`tools/cenario/modelos.py`) e **materiais** calculados (`tools/cenario/materiais.py`). `Materiais.gd` liga nome do material a textura, cor e desgaste. Peça nova: uma função em `modelos.py` e uma linha em `Estudio.gd`.
-- **Qualidade:** F1 Baixo, F2 Médio, F3 Alto (`Qualidade.gd`), escolha guardada.
+- **Qualidade:** F1 Baixo, F2 Médio, F3 Alto (`Qualidade.gd`; teclado do dono é um AULA F75, Fn+W se o F3 trocar de janela), escolha guardada.
 - `scenes/Arena.tscn` continua sendo o cenário cinza dos testes.
+
+## Acabamento (ramo `visual-aa`)
+
+`Visual.novo` liga e desliga tudo isto na mesma partida (tecla **V**); os testes provam que a partida sai idêntica dos dois jeitos.
+
+- **Cabelo** (`Cabelo.gd`, `shaders/cabelo.gdshader`, `shaders/balanco.gdshaderinc`): mechas 3D originais por boneco, geradas por `tools/bonecos/cabelo.py` sobre o couro pintado. 8 molas por boneco (4 lados × meio e ponta), raiz com peso zero. Em Juju e Nynxy a base pintada balança junto (peso na cor do vértice).
+- **Rosto** (`Rosto.gd`, `shaders/boneco.gdshader`): a pintura é deformada no lugar (olhar, sobrancelha, sorriso, lábio) e a pálpebra é desenhada. Medidas em `<nome>_rosto.json`, por `tools/bonecos/medir_rosto.py`. Não há segundo olho sobreposto.
+- **Corpo** (`Corpo.gd`, `Mola.gd`): molas de inclinação, amasso e cabeça; freada, erro, sacudida ao levantar, achatamento na direção da pancada, jeito próprio de cada um (`ESTILO`, `JEITO`: escolhas de animação, trocar se não combinar com a pessoa). A cadeira é rígida: quem amassa é o tronco.
+- **Efeitos**: estrela curta no acerto; erro com dois riscos de ar; poeira da freada; TVzinhas girando em quem está tonto; câmera leva um empurrãozinho.
+- **Apresentador** (`Apresentador.gd`): vigia, espia, ri, susto, bravo, tédio, dorme; `avisar()` é da prova e corta qualquer reação.
+- **Estúdio**: piso pintado e meio brilhante, selo e setas gastas, confete velho, letreiro APLAUSOS que acende quando ele ri. A câmera do palco foi 3,3 m para o lado porque tapava a pupila.
+
+## Luz Vermelha (`scripts/provas/`)
+
+- `RegraLuz.gd` só regra, `RoboLuz.gd` robôs, `LuzVermelha.gd` cena, `scripts/ui/PainelProva.gd` placar. Tecla **P** no modo livre entra; R recomeça; P sai; TAB troca de boneco antes da largada.
+- Já constava: frase, avisos justos, empurrão livre antes do aviso, mesma regra para todos. **Proposto por mim, a confirmar jogando:** 5 travessias, VAI de 2 a 4 s, aviso fixo de 0,9 s, PARA de 1,2 a 2 s, limite de 120 s, 20 s depois do primeiro chegar, quem é pego recua de 2,5 a 7 m, agarrar desligado.
+- Infração se mede pelo **comando** (direção por 67 ms ou pulo/jato novo), nunca pela posição.
 
 ## Decisões
 
@@ -53,6 +72,8 @@ Regra do projeto: não ir para a etapa 5 com a 2 ruim.
 - Diferente do Show do Buiu, a atualização troca o `.pck` inteiro em vez de carregar um remendo por cima: o remendo não alcança o que já foi carregado na abertura.
 
 ## O que não foi testado
+
+- **Médio no PC do dono, versão 0.3.0: 257 QPS; Alto: 168 QPS** (fotos dele). A versão nova ainda não rodou em placa de vídeo nenhuma: medir com `tests/Desempenho.tscn`. GTX 1060 segue sem medir.
 
 - Windows de verdade, placa de vídeo, quadros por segundo, som ouvido por gente, controle físico. Instalar, atualizar, abrir e desinstalar foram testados no Wine 9, um simulador de Windows. Lá o jogo só abre com `WINEDLLOVERRIDES=dinput8=`; o executável oficial do Godot tem o mesmo erro, então é do Wine.
 - Internet: nada de rede existe ainda.
@@ -78,7 +99,13 @@ Regra do projeto: não ir para a etapa 5 com a 2 ruim.
 ```
 godot --headless --path . --import
 godot --headless --path . --fixed-fps 60 res://tests/Rodar.tscn     # testes
-tools/fotos_estudio.sh 1 entrada palco jogo                          # fotos do estúdio
+tools/fotos_estudio.sh 1 entrada palco jogo                          # fotos do estúdio (caras = apresentador)
+tools/fotos_luz.sh 1 2                                               # fotos da prova em cada fase
+tools/rostos.sh                                                      # folha de expressões
+tools/movimento.sh novo nynxy buiu estudio 1                         # filma o trecho de teste (antigo = sem acabamento)
+godot --path . res://tests/Desempenho.tscn -- 10                     # mede quadros, no PC com placa
+godot --headless --path . res://tests/Custo.tscn                     # CPU gasta por boneco
+# refazer cabelo: extrair.gd -> cabelo.py -> vestir.gd (tools/bonecos), depois tools/importar.sh
 GODOT=godot tools/fotos.sh                                           # fotos em fotos/
 installer/montar.sh && installer/publicar.sh                         # instalador e atualização
 ```

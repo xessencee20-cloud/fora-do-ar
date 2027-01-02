@@ -53,10 +53,14 @@ func _ready() -> void:
 				c.botoes = (Comando.CORRER if r[2] & 1 else 0) | (Comando.PULAR if r[2] & 2 else 0) | (Comando.EMPURRAR if r[2] & 8 else 0)
 		if t > 4.75 and t < 6.3 and j.global_position.distance_to(v.global_position) < 2.15:
 			c.botoes |= Comando.EMPURRAR
-		var alvo := j.global_position * 0.75 + v.global_position * 0.25 if t > 4.6 else j.global_position
+		var alvo := j.global_position.lerp(v.global_position, 0.68 if v.estado != Jogador.Estado.LIVRE or t > 6.2 else 0.5) if OS.has_environment("FRENTE") else j.global_position * 0.75 + v.global_position * 0.25 if t > 4.6 else j.global_position
 		foco = foco.lerp(Vector3(alvo.x, 0.85, alvo.z), 0.10)
 		cam.fov = 40
-		cam.look_at_from_position(foco + Vector3(3.6, 0.9, 1.6), foco)
+		if OS.has_environment("FRENTE"):
+			cam.fov = 46
+			cam.look_at_from_position(foco + Vector3(4.3, 1.5, -1.2), foco)
+		else:
+			cam.look_at_from_position(foco + Vector3(3.6, 0.9, 1.6), foco)
 		var grava := t >= ini and q % passo == 0
 		RenderingServer.render_loop_enabled = grava or t > ini - 0.1
 		if grava:

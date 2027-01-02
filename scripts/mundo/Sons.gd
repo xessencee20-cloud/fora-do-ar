@@ -5,13 +5,16 @@ const PASTA := "res://assets/sons/"
 var _banco := {}
 var _fila: Array[AudioStreamPlayer3D] = []
 var _vez := 0
+var _aviso: AudioStreamPlayer # sinais da prova: sem distância, e um corta o outro
 
 
 func _ready() -> void:
-	for n in ["prepara", "golpe", "pulo", "jato", "pouso", "quique", "pegar", "arremesso", "sumiu", "pronto", "escapou", "madeira"]:
+	for n in ["prepara", "golpe", "pulo", "jato", "pouso", "quique", "pegar", "arremesso", "sumiu", "pronto", "escapou", "madeira", "sinal_vai", "sinal_atencao", "sinal_para", "flagrado", "chegada", "derrapa"]:
 		_banco[n] = [load(PASTA + n + ".wav")]
 	_banco["impacto"] = [0, 1, 2].map(func(i): return load(PASTA + "impacto_%d.wav" % i))
 	_banco["passo"] = [0, 1, 2, 3].map(func(i): return load(PASTA + "passo_%d.wav" % i))
+	_aviso = AudioStreamPlayer.new()
+	add_child(_aviso)
 	for i in 28:
 		var p := AudioStreamPlayer3D.new()
 		p.unit_size = 7.0
@@ -29,6 +32,12 @@ func tocar(nome: String, onde: Vector3, volume := 1.0, tom := 1.0) -> void:
 	p.volume_db = linear_to_db(clampf(volume, 0.01, 2.0))
 	p.pitch_scale = tom * randf_range(0.94, 1.06)
 	p.play()
+
+
+func avisar(nome: String, volume := 1.0) -> void:
+	_aviso.stream = (_banco[nome] as Array)[0]
+	_aviso.volume_db = linear_to_db(volume)
+	_aviso.play()
 
 
 func motor() -> AudioStreamWAV:

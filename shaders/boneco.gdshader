@@ -115,6 +115,7 @@ void fragment() {
 	pele = mix(pele, 1.0, palp.a) * (1.0 - dentro_boca);
 	float liso = max(novo, dentro_boca);
 	ALBEDO = c.rgb * c.rgb * 0.18 + c.rgb * 0.82; // um pouco mais de profundidade nas sombras pintadas
+	ALBEDO *= 0.86; // debaixo do refletor a pele não pode estourar
 	NORMAL_MAP = texture(relevo, uv).rgb;
 	NORMAL_MAP_DEPTH = 1.0 - liso;
 	ROUGHNESS = mix(m.g, 0.5, liso);

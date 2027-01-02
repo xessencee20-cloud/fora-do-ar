@@ -458,9 +458,9 @@ func _teto_tecnico() -> void:
 	var quente := Color(1.0, 0.80, 0.56)
 	var frio := Color(0.52, 0.72, 1.0)
 	for c in [
-		[Vector3(-2.2, 5.95, -1.0), Vector3(-0.6, 0, -4.6), true, quente, 26.0, true, 1.3],
-		[Vector3(2.4, 5.95, 5.6), Vector3(0.4, 0, 2.2), true, quente, 28.0, true, 1.0],
-		[Vector3(-4.6, 5.95, 5.6), Vector3(-6.6, 0, 1.4), true, Color(1.0, 0.72, 0.44), 22.0, false, 0.6],
+		[Vector3(-2.2, 5.95, -1.0), Vector3(-0.6, 0, -4.6), true, quente, 19.0, true, 1.6],
+		[Vector3(2.4, 5.95, 5.6), Vector3(0.4, 0, 2.2), true, quente, 19.5, true, 1.3],
+		[Vector3(-4.6, 5.95, 5.6), Vector3(-6.6, 0, 1.4), true, Color(1.0, 0.72, 0.44), 17.0, false, 0.6],
 		[Vector3(5.6, 5.95, -1.0), Vector3(6.4, 0, 3.6), true, frio, 18.0, false, 0.7],
 		[Vector3(-5.2, 5.95, -7.6), Vector3(-2.0, PALCO, -11.6), true, quente, 22.0, true, 0.8],
 		[Vector3(5.2, 5.95, -7.6), Vector3(2.0, PALCO, -11.6), true, frio, 22.0, true, 0.8],

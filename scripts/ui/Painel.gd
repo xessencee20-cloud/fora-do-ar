@@ -10,6 +10,8 @@ const VERMELHO := Color("ff4d4d")
 var jogador: Jogador
 var modo_robo := "PARADO"
 var ajuda := true
+var na_prova := false # na prova não se agarra, e o empurrão trava no aviso
+var travado := false
 var _forte: FontVariation
 var _media: FontVariation
 var _brilho := 0.0
@@ -60,13 +62,16 @@ func _draw() -> void:
 	draw_rect(Rect2(36, h - 92, 8, 56), ficha["cor"])
 	_texto(_forte, str(ficha["nome"]).to_upper(), Vector2(60, h - 52), 34, TINTA)
 	# Empurrar e agarrar
+	if na_prova:
+		_mostrador(Vector2(w * 0.5, h - 70), "EMPURRAR" if not travado else "ESPERE", (1.0 - jogador.t_recarga / Jogador.EMP_RECARGA) if not travado else 0.0, AMARELO, _brilho)
+		return
 	_mostrador(Vector2(w * 0.5 - 52, h - 70), "EMPURRAR" if jogador.carga == null else "ARREMESSAR", 1.0 - jogador.t_recarga / Jogador.EMP_RECARGA, AMARELO, _brilho)
 	_mostrador(Vector2(w * 0.5 + 52, h - 70), "AGARRAR" if jogador.carga == null else "SOLTAR", 1.0 - jogador._t_repegar / Jogador.PEGAR_RECARGA, TINTA, 0.0)
 	# Aviso
 	if jogador.estado == Jogador.Estado.CARREGADO:
 		_aviso("APERTE PULAR PARA SE SOLTAR", VERMELHO, clampf(jogador.luta, 0.0, 1.0))
 	if ajuda:
-		var l := [["WASD", "andar"], ["SHIFT", "correr"], ["ESPAÇO", "pular"], ["CTRL", "agachar (segura o tranco)"], ["CLIQUE ESQ.", "empurrar / arremessar"], ["CLIQUE DIR.", "agarrar / soltar"], ["TAB", "trocar Buiu e Essency"], ["R", "robô: " + modo_robo.to_lower()], ["F1 F2 F3", "gráficos: " + Qualidade.NOMES[Qualidade.atual].to_lower()], ["V", "acabamento: " + ("novo" if Visual.novo else "antigo")], ["H", "esconder isto"]]
+		var l := [["WASD", "andar"], ["SHIFT", "correr"], ["ESPAÇO", "pular"], ["CTRL", "agachar (segura o tranco)"], ["CLIQUE ESQ.", "empurrar / arremessar"], ["CLIQUE DIR.", "agarrar / soltar"], ["TAB", "trocar Buiu e Essency"], ["R", "robô: " + modo_robo.to_lower()], ["F1 F2 F3", "gráficos: " + Qualidade.NOMES[Qualidade.atual].to_lower()], ["P", "prova: Luz Vermelha"], ["V", "acabamento: " + ("novo" if Visual.novo else "antigo")], ["H", "esconder isto"]]
 		draw_rect(Rect2(36, 32, 372, 30 + l.size() * 29), FUNDO)
 		for i in l.size():
 			_texto(_forte, l[i][0], Vector2(54, 68 + i * 29), 16, AMARELO)

@@ -77,3 +77,20 @@ x = t(12.0); w = ruido(len(x)); ar = filtro(w, 40, 260) * 2.2; chi = filtro(ruid
 z = sum(np.sin(2 * np.pi * 60 * h * x + h * 1.3) * a for h, a in ((1, .5), (2, .8), (3, .25), (4, .35), (6, .12))) * .10 * (1 + .25 * np.sin(2 * np.pi * x / 4)) + ar * (1 + .4 * np.sin(2 * np.pi * x / 12)) + chi
 grava("ambiente", z, 0.5, True)
 print("sons:", len(os.listdir(SAIDA)))
+
+# ---- sinais da Luz Vermelha: três desenhos de som bem diferentes, para não depender de cor nem de imagem
+def sino(x, f, k): return sum(np.sin(2 * np.pi * f * m * x) * np.exp(-x * k * (1 + .5 * i)) * a for i, (m, a) in enumerate([(1, 1), (2.01, .4), (3.02, .18)]))
+
+
+x = t(0.50); s = sino(x, 523.25, 8); b = int(SR * .12); s[b:] += sino(x[:-b], 783.99, 7) * 1.1; grava("sinal_vai", s, 0.7)           # sobe: pode ir
+x = t(0.90); s = np.zeros(len(x)); q = 0.0; d = .20
+while q < .86:                                                                                                                        # tique que acelera: vai abrir
+    a = int(q * SR); z = x[:len(x) - a]; s[a:] += np.sign(np.sin(2 * np.pi * (880 + 500 * q) * z)) * env(z, .001, 60) * .6 + filtro(ruido(len(z)), 1800, 6000) * env(z, .001, 90) * .5; q += d; d = max(.055, d * .82)
+grava("sinal_atencao", s, 0.6)
+x = t(0.75); s = np.tanh(sum(np.sin(2 * np.pi * f * x + .5 * np.sin(2 * np.pi * 5 * x)) for f in (116.5, 155.6, 233.1, 117.6)) * 1.5) * env(x, .006, 3.2) + filtro(ruido(len(x)), 80, 900) * env(x, .001, 18); grava("sinal_para", s, 0.85)   # buzina grave: parou
+x = t(0.70); s = filtro(ruido(len(x)), 2500, 9000) * env(x, .001, 45); b = int(SR * .07); s[b:] += filtro(ruido(len(x) - b), 1500, 7000) * env(x[:-b], .001, 60) * .8
+b = int(SR * .14); z = x[:-b]; s[b:] += np.sin(2 * np.pi * np.cumsum(340 - 190 * z / z[-1] + 14 * np.sin(2 * np.pi * 7 * z)) / SR) * env(z, .02, 4) * .9; grava("flagrado", s, 0.75)                        # foto e trombone murcho
+x = t(1.10); s = np.zeros(len(x))
+for i, f in enumerate((523.25, 659.25, 783.99, 1046.5)): b = int(SR * .09 * i); s[b:] += sino(x[:len(x) - b], f, 4.5 if i == 3 else 9)
+grava("chegada", s, 0.75)
+x = t(0.34); grava("derrapa", varre(x, 1500, 600, 1.4) * env(x, .015, 7) + filtro(ruido(len(x)), 120, 500) * env(x, .01, 12) * .5, 0.4)
